@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" 
+     viewBox="-6 -6 12 18" 
+     width="100%" 
+     height="100%"
+     id="wokwi-potentiometer"
+     data-category="Capteur (simulation)"
+     data-operating-voltage="5V ou 3.3V"
+     data-source="Testé empiriquement (Projet 2)"
+     data-notes="Dans le Projet 2, utilisé en remplacement d'une vraie sonde d'humidité du sol absente du matériel disponible («je vais mettre un potentiomètre pour le simuler») — composant hors du dictionnaire officiel des 10 capteurs retenus (Section 3), à garder à l'esprit si l'IA doit distinguer un capteur réel d'un stand-in de simulation.">
+  
+  <desc>Component: Trimpot / Potentiometer</desc>
+
+  <defs>
+    <linearGradient id="trim-blue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2874A6"/>
+      <stop offset="100%" stop-color="#1A5276"/>
+    </linearGradient>
+    <linearGradient id="pin-metal" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#999"/>
+      <stop offset="50%" stop-color="#ddd"/>
+      <stop offset="100%" stop-color="#777"/>
+    </linearGradient>
+  </defs>
+  
+  <g transform="translate(0, 4)">
+    <g id="VCC" data-label="VCC" data-type="power_5v">
+      <rect x="-2.94" y="0" width="0.8" height="6" fill="url(#pin-metal)" rx="0.1"/>
+    </g>
+    <g id="SIG" data-label="Curseur (sortie analogique)" data-type="analog_in">
+      <rect x="-0.4" y="0" width="0.8" height="6" fill="url(#pin-metal)" rx="0.1"/>
+    </g>
+    <g id="GND" data-label="GND" data-type="gnd">
+      <rect x="2.14" y="0" width="0.8" height="6" fill="url(#pin-metal)" rx="0.1"/>
+    </g>
+  </g>
+
+  <rect x="-4.8" y="-4.8" width="9.6" height="9.6" fill="url(#trim-blue)" rx="0.5" stroke="#154360" stroke-width="0.3"/>
+  <text x="-3" y="-3.2" font-family="monospace" font-size="1.5" fill="#fff" font-weight="bold">104</text>
+  
+  <circle cx="0" cy="0" r="3.2" fill="#f0f0f0" stroke="#cccccc" stroke-width="0.3"/>
+  <path d="M -1.8,0 L 1.8,0 M 0,-1.8 L 0,1.8" fill="none" stroke="#555" stroke-width="0.8" stroke-linecap="round"/>
+  <circle cx="-2" cy="-2" r="0.4" fill="#333"/>
+</svg>

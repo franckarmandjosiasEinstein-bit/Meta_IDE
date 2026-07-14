@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" 
+     viewBox="-10 -10 20 22" 
+     width="100%" 
+     height="100%"
+     id="wokwi-buzzer">
+  
+  <defs>
+    <linearGradient id="pin-metal" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#999999"/>
+      <stop offset="50%" stop-color="#e0e0e0"/>
+      <stop offset="100%" stop-color="#777777"/>
+    </linearGradient>
+    <radialGradient id="buzzer-body" cx="40%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#444444"/>
+      <stop offset="60%" stop-color="#1a1a1a"/>
+      <stop offset="100%" stop-color="#050505"/>
+    </radialGradient>
+    <radialGradient id="sound-hole" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#000000"/>
+      <stop offset="80%" stop-color="#0a0a0a"/>
+      <stop offset="100%" stop-color="#222222"/>
+    </radialGradient>
+  </defs>
+
+  <g id="1">
+    <rect x="-4.21" y="3" width="0.8" height="7" fill="url(#pin-metal)" rx="0.3"/>
+    <circle cx="-3.81" cy="9.5" r="0.4" fill="#222"/>
+  </g>
+  <g id="2">
+    <rect x="3.41" y="3" width="0.8" height="7" fill="url(#pin-metal)" rx="0.3"/>
+    <circle cx="3.81" cy="9.5" r="0.4" fill="#222"/>
+  </g>
+
+  <g id="housing">
+    <circle cx="0" cy="0" r="6" fill="url(#buzzer-body)" stroke="#111111" stroke-width="0.3"/>
+    <text x="3.5" y="-1.5" font-family="monospace" font-size="2.5" font-weight="bold" fill="#cccccc" text-anchor="middle">+</text>
+    <circle cx="0" cy="0" r="1.5" fill="url(#sound-hole)"/>
+    <circle cx="0" cy="0" r="1.5" fill="none" stroke="#333333" stroke-width="0.1"/>
+  </g>
+  
+  <g id="seal" transform="translate(0,0) rotate(-20)" opacity="0.85">
+    <path d="M 2.5,-3 L 2.5,-6 A 1 1 0 0 0 0.5,-6 L 0.5,-3 Z" fill="#e0e0e0" />
+    <circle cx="0" cy="0" r="3.2" fill="#f0f0f0" stroke="#cccccc" stroke-width="0.1"/>
+    <text x="0" y="-1.2" font-family="sans-serif" font-size="0.7" font-weight="bold" fill="#003399" text-anchor="middle">REMOVE</text>
+    <text x="0" y="-0.3" font-family="sans-serif" font-size="0.7" font-weight="bold" fill="#003399" text-anchor="middle">SEAL</text>
+    <text x="0" y="0.6" font-family="sans-serif" font-size="0.7" font-weight="bold" fill="#003399" text-anchor="middle">AFTER</text>
+    <text x="0" y="1.5" font-family="sans-serif" font-size="0.7" font-weight="bold" fill="#003399" text-anchor="middle">WASHING</text>
+  </g>
+</svg>

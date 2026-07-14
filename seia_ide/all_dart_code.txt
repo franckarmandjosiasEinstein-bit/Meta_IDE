@@ -1,0 +1,3641 @@
+===== ./.dart_tool/dartpad/web_plugin_registrant.dart =====
+// Flutter web plugin registrant file.
+//
+// Generated file. Do not edit.
+//
+
+// ignore_for_file: type=lint
+
+void registerPlugins() {}
+
+
+===== ./lib/ai/agent_pipeline.dart =====
+//seia_ide/lib/ai/agent_pipeline.dart
+import 'dart:convert';
+import 'llm_client.dart';
+import '../models/contract.dart';
+
+/// Implémentation du raisonnement en chaîne multi-agents (Section 5.2)
+class AgentPipeline {
+  final LLMClient client;
+
+  AgentPipeline({required this.client});
+
+  /// Agent 1 : Conçoit la topologie et configure le catalogue de pins
+  Future<IoTContract> runArchitect({
+    required String userRequirement,
+    List<String> ragContext = const [],
+  }) async {
+    const systemPrompt = '''
+Tu es l'Agent Architecte IoT de SEIA IDE.
+Ton rôle est d'analyser le besoin utilisateur et de générer la topologie matérielle complète au format JSON.
+RÈGLES STRICTES :
+1. Génère UNIQUEMENT l'objet JSON valide correspondant au modèle IoTContract, sans aucun texte explicatif.
+2. Configure la 'topology' (master_node, slave_nodes, cloud_ui_node).
+3. Déclare chaque noeud dans 'hardware_nodes' avec son 'mcu_type', son 'role' électrique et la liste complète des 'pins_used'.
+4. Place les capteurs utilisés dans le tableau 'sensors' DE CHAQUE HARDWARE_NODE (Règle d'alignement CdC v3).
+5. Ne génère AUCUN code source (les champs code_cpp et code_python doivent rester null ou absents).
+''';
+
+    final userMessage = StringBuffer();
+    if (ragContext.isNotEmpty) {
+      userMessage.writeln('[CONTEXTE RAG — PROJETS SIMILAIRES VALIDÉS]');
+      for (final context in ragContext) {
+        userMessage.writeln(context);
+      }
+      userMessage.writeln('');
+    }
+    userMessage.write('Besoin utilisateur : $userRequirement');
+
+    final jsonRaw = await client.query(
+      systemPrompt: systemPrompt,
+      userMessage: userMessage.toString(),
+    );
+    return IoTContract.fromJson(jsonDecode(jsonRaw));
+  }
+
+  /// Agent 2 : Génère le code firmware C++ pour les microcontrôleurs esclaves ou autonomes
+  Future<IoTContract> runEmbeddedDeveloper(IoTContract currentContract) async {
+    const systemPrompt = '''
+Tu es l'Agent Développeur Embarqué de SEIA IDE.
+Tu reçois une architecture IoTContract JSON. Ton unique rôle est de générer le code C++ (Arduino/ESP32).
+RÈGLES STRICTES :
+1. Pour chaque HardwareNode dont le mcu_type est un Arduino ou un ESP32, tu dois écrire le code complet et fonctionnel dans le champ 'code_cpp'.
+2. Utilise impérativement les broches exactes déclarées dans 'pins_used'.
+3. Implémente la logique d'acquisition des capteurs déclarés et configure la communication réseau (I2C esclave ou MQTT selon le rôle).
+4. Renvoie l'intégralité de l'objet IoTContract avec les champs 'code_cpp' dûment complétés. Aucun texte en dehors du JSON.
+''';
+
+    final jsonRaw = await client.query(
+      systemPrompt: systemPrompt,
+      userMessage: jsonEncode(currentContract.toJson()),
+    );
+    return IoTContract.fromJson(jsonDecode(jsonRaw));
+  }
+
+  /// Agent 3 : Génère le code Python pour la passerelle ou le nœud central Master
+  Future<IoTContract> runMasterDeveloper(IoTContract currentContract) async {
+    const systemPrompt = '''
+Tu es l'Agent Développeur Master de SEIA IDE.
+Tu reçois une architecture IoTContract JSON contenant déjà le code embarqué.
+Ton rôle est de générer le script Python pour le 'master_node' (Raspberry Pi ou PC d'infrastructure).
+RÈGLES STRICTES :
+1. Remplis le champ 'code_python' du nœud désigné comme maître dans la topologie.
+2. Ce script doit orchestrer la centralisation des données : lecture des esclaves en I2C/Série, traitement algorithmique local, et publication des métriques via un pont MQTT.
+3. Si un modèle de Machine Learning est spécifié dans 'ml_models', intègre le pipeline d'inférence (chargement du fichier .pkl/.h5 et prédiction) (Section 7).
+4. Renvoie le contrat complet modifié. Aucun texte en dehors du JSON.
+''';
+
+    final jsonRaw = await client.query(
+      systemPrompt: systemPrompt,
+      userMessage: jsonEncode(currentContract.toJson()),
+    );
+    return IoTContract.fromJson(jsonDecode(jsonRaw));
+  }
+
+  /// Agent 4 : Configure dynamiquement les cartes de supervision graphiques
+  Future<List<Map<String, dynamic>>> runUIDeveloper(
+    IoTContract finalContract,
+  ) async {
+    const systemPrompt = '''
+Tu es l'Agent UI de SEIA IDE.
+Ton rôle est d'analyser la liste globale des capteurs déployés dans le contrat électronique final pour concevoir le tableau de bord de supervision.
+RÈGLES STRICTES :
+1. Génère un tableau JSON contenant des objets de configuration de widgets Flutter.
+2. Chaque objet doit suivre ce format strict : {"topic": "mqtt/sensor/topic", "widget_type": "gauge|chart|indicator|button", "label": "Nom lisible", "unit": "µm|Celsius|%"}
+3. Base-toi uniquement sur les capteurs déclarés dans le contrat.
+4. Génère uniquement le tableau JSON. Aucun texte explicatif.
+''';
+
+    final jsonRaw = await client.query(
+      systemPrompt: systemPrompt,
+      userMessage: jsonEncode(finalContract.toJson()),
+    );
+    final List<dynamic> decodedList = jsonDecode(jsonRaw);
+    return decodedList.cast<Map<String, dynamic>>();
+  }
+}
+
+
+===== ./lib/ai/llm_client.dart =====
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+class LLMClient {
+  static const String _endpoint = 'https://api.groq.com/openai/v1/chat/completions';
+  final String apiKey;
+
+  LLMClient({required this.apiKey});
+
+  Future<String> query({
+    required String systemPrompt,
+    required String userMessage,
+    // 🚨 CORRIGÉ GRÂCE À TON SCRIPT PYTHON : On passe sur Llama 3.3 !
+    String model = 'llama-3.3-70b-versatile',
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse(_endpoint),
+            headers: {
+              'Authorization': 'Bearer $apiKey',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({
+              'model': model,
+              'messages': [
+                {'role': 'system', 'content': systemPrompt},
+                {'role': 'user', 'content': userMessage},
+              ],
+              'response_format': {'type': 'json_object'},
+              'temperature': 0.1, 
+            }),
+          )
+          .timeout(const Duration(seconds: 45));
+
+      if (response.statusCode != 200) {
+        throw Exception(
+          'Erreur API Llama (${response.statusCode}): ${response.body}',
+        );
+      }
+
+      final Map<String, dynamic> decoded = jsonDecode(response.body);
+      final String? content = decoded['choices']?[0]['message']['content'] as String?;
+
+      if (content == null || content.isEmpty) {
+        throw Exception('Réponse du LLM vide ou corrompue.');
+      }
+
+      return content;
+    } catch (e) {
+      rethrow;
+    }
+  }
+}
+
+===== ./lib/ai/rag_service.dart =====
+/// Moteur RAG (Retrieval-Augmented Generation) - Mémoire Industrielle
+class RAGService {
+  // Base de données locale issue de "Fiches de Bugs Base complet.md"
+  final List<Map<String, String>> _knowledgeBase = [
+    {
+      "keywords": "i2c, raspberry, pi, arduino, uno, nano, sda, scl",
+      "context":
+          "RÈGLE DE SÉCURITÉ (BUG-009) : Un conflit de niveaux logiques (Voltage Mismatch) existe entre l'Arduino (5V) et le Raspberry Pi (3.3V STRICT). Un convertisseur de niveau logique est OBLIGATOIRE sur les lignes SDA/SCL.",
+    },
+    {
+      "keywords": "masse, gnd, ground, plusieurs, composants",
+      "context":
+          "RÈGLE DE CÂBLAGE (BUG-014) : Saturation des broches GND. Lors de la génération d'un schéma avec plusieurs composants, il faut stipuler un bus de masse commun (daisy-chaining) plutôt que des connexions individuelles vers le MCU.",
+    },
+    {
+      "keywords": "buzzer, son, alarme, tone",
+      "context":
+          "RÈGLE LOGICIELLE (BUG-025) : Race condition Timer AVR. Pour le buzzer, ne JAMAIS utiliser tone(pin, freq, duree). Utiliser le pattern sécurisé : tone(pin, freq); delay(duree); noTone(pin);. Broches du buzzer wokwi : '1' (GND) et '2' (Signal).",
+    },
+    {
+      "keywords": "lcd, ecran, affichage, 1602",
+      "context":
+          "RÈGLE MATÉRIELLE (Fiche LCD) : Pour le wokwi-lcd1602 en I2C, l'attribut `\"attrs\": {\"pins\": \"i2c\"}` est OBLIGATOIRE sur la part dans le JSON, sinon le simulateur affichera le brochage parallèle.",
+    },
+    {
+      "keywords": "ldr, lumiere, photoresistance",
+      "context":
+          "RÈGLE MATÉRIELLE (Fiche LDR) : Le composant wokwi-photoresistor-sensor nécessite un pont diviseur. Une résistance de 10 kΩ doit être placée entre la sortie analogique (AO) et le GND pour une lecture fiable.",
+    },
+  ];
+
+  /// Recherche les règles industrielles pertinentes selon la requête utilisateur
+  List<String> retrieveContext(String query) {
+    final q = query.toLowerCase();
+    final results = <String>[];
+
+    for (final entry in _knowledgeBase) {
+      final keywords = entry["keywords"]!.split(", ");
+      if (keywords.any((k) => q.contains(k))) {
+        results.add(entry["context"]!);
+      }
+    }
+
+    return results;
+  }
+}
+
+
+===== ./lib/data/hardware_catalog.dart =====
+//seia_ide/lib/data/hardware_catalog.dart
+import 'dart:convert';
+import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
+import '../utils/svg_parser.dart';
+import '../models/contract.dart' as contract;
+import '../models/diagram_models.dart' as diagram_models;
+
+/// Singleton : Charge tous les composants en RAM au démarrage.
+class HardwareCatalog {
+  static final HardwareCatalog _instance = HardwareCatalog._internal();
+  factory HardwareCatalog() => _instance;
+  HardwareCatalog._internal();
+
+  final Map<String, contract.ComponentDef> _componentDefCache = {};
+  Map<String, List<String>> _globalMatrix = {};
+  bool _initialized = false;
+
+  Future<void> initialize() async {
+    if (_initialized) return;
+    _initialized = true;
+    try {
+      final data = await rootBundle.loadString(
+        'assets/components/components_catalog.json',
+      );
+      final decoded = jsonDecode(data);
+      final catalogJson = contract.ComponentCatalog.fromJson({
+        'components': decoded['components'],
+        'compatibility_matrix': decoded['compatibility_matrix'] ?? {},
+      });
+
+      _globalMatrix = catalogJson.globalCompatibilityMatrix;
+
+      for (final component in catalogJson.components) {
+        _componentDefCache[component.componentId] = component;
+
+        final svgPath = getSvgAssetPath(component.componentId);
+        try {
+          final svgContent = await rootBundle.loadString(svgPath);
+          final pinDataGeom = await SvgParser.parse(
+            svgContent,
+            component.componentId,
+          );
+          final updatedPins = <String, diagram_models.PinPosition>{};
+          for (final pinEntry in pinDataGeom.pins.entries) {
+            final pinDef = component.getPinById(pinEntry.key);
+            updatedPins[pinEntry.key] = diagram_models.PinPosition(
+              id: pinEntry.value.id,
+              label: pinEntry.value.label,
+              type: pinDef?.type ?? pinEntry.value.type, // Priorité au JSON
+              x: pinEntry.value.x,
+              y: pinEntry.value.y,
+            );
+          }
+          diagram_models.ComponentPinDatabase.data[component.componentId] =
+              diagram_models.ComponentPinData(
+                componentId: component.componentId,
+                size: pinDataGeom.size,
+                viewBoxOrigin: pinDataGeom.viewBoxOrigin,
+                pins: updatedPins,
+              );
+        } catch (e) {
+          debugPrint('⚠️ Erreur SVG pour ${component.componentId}: $e');
+        }
+      }
+      debugPrint('✅ HardwareCatalog initialisé et mis en cache.');
+    } catch (e) {
+      debugPrint('⚠️ Erreur fatale de chargement du catalogue: $e');
+    }
+  }
+
+  contract.ComponentDef? getComponentDef(String componentId) =>
+      _componentDefCache[componentId];
+
+  /// Matrice de compatibilité globale (fallback pour les composants sans
+  /// matrice locale propre — utilisée par security_checker.dart).
+  Map<String, List<String>> get globalCompatibilityMatrix => _globalMatrix;
+
+  /// CORRIGÉ : rendu PUBLIC — source unique pour tout le projet (avant :
+  /// duplication entre ici et draggable_part.dart).
+  String getSvgAssetPath(String componentId) {
+    final svgMap = {
+      'wokwi-arduino-nano': 'Arduino_nano.svg',
+      'wokwi-arduino-uno': 'Arduino_uno_R3.svg',
+      'wokwi-esp32-devkit-v1': 'Esp32_Devkit_1.svg',
+      'raspberry_pi_4': 'Raspberry_pi_4.svg',
+      'wokwi-led': 'LED.svg',
+      'wokwi-resistor': 'Resistor.svg',
+      'wokwi-pushbutton': 'push_button.svg',
+      'wokwi-buzzer': 'Buzzer.svg',
+      'wokwi-dht22': 'DHT22.svg',
+      'wokwi-lcd1602': 'LCD1602_I2C.svg',
+      'wokwi-ldr': 'LDR.svg',
+      'wokwi-potentio': 'potentio.svg',
+      'wokwi-relay': 'Relay.svg',
+    };
+    final fileName =
+        svgMap[componentId] ?? '${componentId.replaceAll('-', '_')}.svg';
+    return 'assets/components/$fileName';
+  }
+}
+
+
+===== ./lib/engine/layout_engine.dart =====
+//seia_ide/lib/engine/layout_engine.dart
+import 'package:flutter/material.dart';
+import 'package:collection/collection.dart';
+import '../models/contract.dart';
+import '../models/diagram_models.dart';
+
+class RegistryEntry {
+  final String diagramPartId;
+  final String componentTypeId;
+  RegistryEntry(this.diagramPartId, this.componentTypeId);
+}
+
+class LayoutResult {
+  final List<DiagramPart> parts;
+  final List<DiagramConnection> connections;
+  LayoutResult(this.parts, this.connections);
+}
+
+class LayoutEngine {
+  final double unitScale = 6.0;
+  final Map<String, RegistryEntry> _registry = {};
+  final Map<String, Offset> _positions = {};
+  final Map<String, Size> _sizes = {};
+
+  LayoutResult generate(IoTContract contract) {
+    _buildIdRegistry(contract);
+    _calculateHierarchicalLayout(contract);
+
+    // 1. Instanciation des DiagramParts
+    final parts = <DiagramPart>[];
+    _registry.forEach((rawKey, entry) {
+      final pos = _positions[entry.diagramPartId] ?? const Offset(1500, 1500);
+      parts.add(
+        DiagramPart(
+          id: entry.diagramPartId,
+          type: entry.componentTypeId,
+          left: pos.dx,
+          top: pos.dy,
+        ),
+      );
+    });
+
+    // 2. Génération des connexions avec dédoublonnage
+    final connections = _generateConnections(contract);
+
+    return LayoutResult(parts, connections);
+  }
+
+  /// ─── 1. REGISTRE D'IDENTIFIANTS ──────────────────────────────────────────
+  void _buildIdRegistry(IoTContract contract) {
+    final modelCounters = <String, int>{};
+
+    for (final node in contract.hardwareNodes) {
+      _registry[node.nodeId] = RegistryEntry(
+        node.nodeId,
+        _mapMcuType(node.mcuType),
+      );
+
+      for (final sensor in node.sensors) {
+        String id = sensor.model;
+        if (modelCounters.containsKey(id)) {
+          modelCounters[id] = modelCounters[id]! + 1;
+          id = '${sensor.model}_${modelCounters[id]}';
+        } else {
+          modelCounters[id] = 1;
+        }
+        // Clé brute (ex: "DHT22") -> ID stable (ex: "DHT22_1")
+        _registry[sensor.model] = RegistryEntry(
+          id,
+          _mapSensorModel(sensor.model),
+        );
+      }
+    }
+  }
+
+  /// ─── 2. PLACEMENT HIÉRARCHIQUE EN COUCHES ──────────────────────────────
+  void _calculateHierarchicalLayout(IoTContract contract) {
+    const double margeH = 40.0;
+    const double yMaitre = 1000.0;
+    const double ecartEsclaves = 300.0;
+    const double ecartCapteurs = 200.0;
+    const double centreX = 1500.0;
+
+    final masterId = contract.topology.masterNode;
+    final slaveIds = contract.topology.slaveNodes;
+
+    final racineId =
+        masterId ??
+        (contract.hardwareNodes.length == 1
+            ? contract.hardwareNodes.first.nodeId
+            : null);
+
+    if (racineId != null) {
+      _placer(racineId, centreX, yMaitre);
+      _placerCapteursSous(
+        racineId,
+        centreX,
+        yMaitre + ecartCapteurs,
+        contract,
+        margeH,
+      );
+    }
+
+    final noeudsEsclaves = contract.hardwareNodes
+        .where((n) => slaveIds.contains(n.nodeId))
+        .toList();
+    if (noeudsEsclaves.isNotEmpty) {
+      double largeurTotale =
+          noeudsEsclaves.fold(0.0, (sum, n) => sum + _largeur(n.nodeId)) +
+          margeH * (noeudsEsclaves.length - 1);
+      double x = centreX - largeurTotale / 2;
+
+      for (final node in noeudsEsclaves) {
+        final w = _largeur(node.nodeId);
+        _placer(node.nodeId, x + w / 2, yMaitre + ecartEsclaves);
+        _placerCapteursSous(
+          node.nodeId,
+          x + w / 2,
+          yMaitre + ecartEsclaves + ecartCapteurs,
+          contract,
+          margeH,
+        );
+        x += w + margeH;
+      }
+    }
+  }
+
+  void _placerCapteursSous(
+    String parentId,
+    double centreXParent,
+    double y,
+    IoTContract contract,
+    double margeH,
+  ) {
+    final parentNode = contract.hardwareNodes.firstWhereOrNull(
+      (n) => n.nodeId == parentId,
+    );
+    if (parentNode == null || parentNode.sensors.isEmpty) return;
+
+    double largeurTotale =
+        parentNode.sensors.fold(0.0, (sum, s) => sum + _largeur(s.model)) +
+        margeH * (parentNode.sensors.length - 1);
+    double x = centreXParent - largeurTotale / 2;
+
+    for (final sensor in parentNode.sensors) {
+      final entry = _registry[sensor.model]!;
+      final w = _largeur(sensor.model);
+      _placer(entry.diagramPartId, x + w / 2, y);
+      x += w + margeH;
+    }
+  }
+
+  void _placer(String diagramPartId, double centerX, double topY) {
+    final w = _sizes[diagramPartId]?.width ?? 100.0;
+    _positions[diagramPartId] = Offset(centerX - w / 2, topY);
+  }
+
+  double _largeur(String rawKey) {
+    final entry = _registry[rawKey];
+    if (entry == null) return 100.0;
+    final pinData = ComponentPinDatabase.get(entry.componentTypeId);
+    final w = (pinData?.size.width ?? 16.0) * unitScale;
+    _sizes[entry.diagramPartId] = Size(
+      w,
+      (pinData?.size.height ?? 16.0) * unitScale,
+    );
+    return w;
+  }
+
+  /// ─── 3. GÉNÉRATEUR DE CONNEXIONS ───────────────────────────────────────
+  List<DiagramConnection> _generateConnections(IoTContract contract) {
+    final Set<String> dejaVus = {};
+    final result = <DiagramConnection>[];
+
+    for (final node in contract.hardwareNodes) {
+      for (final pinUsage in node.pinsUsed) {
+        final fromId = node.nodeId;
+        final fromPin = pinUsage.pin;
+
+        // Découpage sécurisé sur le PREMIER point
+        final indexPoint = pinUsage.connectedTo.indexOf('.');
+        if (indexPoint == -1) continue;
+
+        final idBrutCible = pinUsage.connectedTo.substring(0, indexPoint);
+        final pinCible = pinUsage.connectedTo.substring(indexPoint + 1);
+
+        final entreeCible = _registry[idBrutCible];
+        if (entreeCible == null) continue; // Résilience
+
+        final toId = entreeCible.diagramPartId;
+
+        // Dédoublonnage canonique
+        final cle = (fromId.compareTo(toId) < 0)
+            ? '$fromId:$fromPin|$toId:$pinCible'
+            : '$toId:$pinCible|$fromId:$fromPin';
+
+        if (dejaVus.contains(cle)) continue;
+        dejaVus.add(cle);
+
+        result.add(
+          DiagramConnection(
+            fromPartId: fromId,
+            fromPinName: fromPin,
+            toPartId: toId,
+            toPinName: pinCible,
+            color: _couleurParTypeDeBroche(pinUsage.type),
+            routing: null, // Force le VisibilityGraph à faire le travail !
+          ),
+        );
+      }
+    }
+    return result;
+  }
+
+  String _couleurParTypeDeBroche(String type) {
+    if (type == 'gnd') return 'black';
+    if (type.startsWith('power_')) return 'red';
+    if (type == 'i2c_sda') return 'green';
+    if (type == 'i2c_scl') return 'yellow';
+    if (type == 'uart_tx') return 'blue';
+    if (type == 'uart_rx') return 'cyan';
+    return 'orange';
+  }
+
+  String _mapMcuType(String type) => type; // Déjà normé par l'IA
+  String _mapSensorModel(String model) {
+    final m = model.toUpperCase();
+    if (m.contains('DHT') || m.contains('AM2302')) return 'wokwi-dht22';
+    if (m.contains('LDR') || m.contains('PHOTORESISTOR')) return 'wokwi-ldr';
+    if (m.contains('RELAY')) return 'wokwi-relay';
+    if (m.contains('LCD')) return 'wokwi-lcd1602';
+    if (m.contains('BUZZER')) return 'wokwi-buzzer';
+    if (m.contains('BUTTON')) return 'wokwi-pushbutton';
+    return 'wokwi-potentio'; // Fallback capteur générique
+  }
+}
+
+
+===== ./lib/engine/routing/routing_engine.dart =====
+//seia_ide/lib/engine/routing/routing_engine.dart
+import 'package:flutter/material.dart';
+import '../../models/diagram_models.dart';
+import '../../state/schematic_state.dart';
+import 'visibility_graph.dart';
+
+class RoutingEngine {
+  final SchematicState state;
+  final double unitScale;
+  final double padding;
+  VisibilityGraph? _visibilityGraph;
+
+  RoutingEngine({
+    required this.state,
+    this.unitScale = 6.0,
+    this.padding = 10.0,
+  });
+
+  void invalidateGraph() {
+    _visibilityGraph = null;
+  }
+
+  List<Offset> calculatePath({
+    required Offset start,
+    required Offset end,
+    int laneIndex = 0,
+  }) {
+    if (_visibilityGraph == null) {
+      _buildVisibilityGraph();
+    }
+
+    final startNode = VisibilityNode(start);
+    final endNode = VisibilityNode(end);
+
+    final tempGraph = VisibilityGraph();
+    tempGraph.nodes.addAll(_visibilityGraph!.nodes);
+
+    // 🚨 CORRIGÉ : On interroge la version publique
+    _visibilityGraph!.adjacencyList.forEach((k, v) {
+      tempGraph.adjacencyList[k] = List.from(v);
+    });
+
+    tempGraph.addNode(startNode);
+    tempGraph.addNode(endNode);
+
+    final obstacles = _getObstacles();
+
+    for (final node in _visibilityGraph!.nodes) {
+      tempGraph.addEdge(startNode, node, obstacles);
+      tempGraph.addEdge(endNode, node, obstacles);
+    }
+
+    tempGraph.addEdge(startNode, endNode, obstacles);
+
+    final pathPoints = tempGraph.findPath(startNode, endNode);
+
+    if (pathPoints.isEmpty) {
+      return _fallbackPath(start, end, laneIndex);
+    }
+
+    return pathPoints;
+  }
+
+  void _buildVisibilityGraph() {
+    _visibilityGraph = VisibilityGraph();
+    final obstacles = _getObstacles();
+
+    for (final rect in obstacles) {
+      final expandedRect = Rect.fromLTWH(
+        rect.left - padding,
+        rect.top - padding,
+        rect.width + 2 * padding,
+        rect.height + 2 * padding,
+      );
+
+      final nodes = [
+        VisibilityNode(expandedRect.topLeft),
+        VisibilityNode(expandedRect.topRight),
+        VisibilityNode(expandedRect.bottomLeft),
+        VisibilityNode(expandedRect.bottomRight),
+      ];
+
+      for (final node in nodes) {
+        _visibilityGraph!.addNode(node);
+      }
+
+      _visibilityGraph!.addEdge(nodes[0], nodes[1], obstacles);
+      _visibilityGraph!.addEdge(nodes[0], nodes[2], obstacles);
+      _visibilityGraph!.addEdge(nodes[1], nodes[3], obstacles);
+      _visibilityGraph!.addEdge(nodes[2], nodes[3], obstacles);
+    }
+
+    final nodes = _visibilityGraph!.nodes.toList();
+    for (var i = 0; i < nodes.length; i++) {
+      for (var j = i + 1; j < nodes.length; j++) {
+        _visibilityGraph!.addEdge(nodes[i], nodes[j], obstacles);
+      }
+    }
+  }
+
+  List<Rect> _getObstacles() {
+    return state.parts.map((part) => _getPartRect(part)).toList();
+  }
+
+  Rect _getPartRect(DiagramPart part) {
+    final pinData = ComponentPinDatabase.get(part.type);
+    if (pinData == null) {
+      return Rect.fromLTWH(part.left, part.top, 100, 50);
+    }
+    return Rect.fromLTWH(
+      part.left,
+      part.top,
+      pinData.size.width * unitScale,
+      pinData.size.height * unitScale,
+    );
+  }
+
+  List<Offset> _fallbackPath(Offset start, Offset end, int laneIndex) {
+    final laneOffset = (laneIndex % 8) * 6.0 - 20.0;
+    if ((end.dx - start.dx).abs() > (end.dy - start.dy).abs()) {
+      final midX = start.dx + (end.dx - start.dx) / 2 + laneOffset;
+      return [start, Offset(midX, start.dy), Offset(midX, end.dy), end];
+    } else {
+      final midY = start.dy + (end.dy - start.dy) / 2 + laneOffset;
+      return [start, Offset(start.dx, midY), Offset(end.dx, midY), end];
+    }
+  }
+}
+
+
+===== ./lib/engine/routing/visibility_graph.dart =====
+//seia_ide/lib/engine/routing/visibility_graph.dart
+import 'package:flutter/material.dart';
+import 'package:collection/collection.dart';
+
+class VisibilityNode {
+  final Offset point;
+  VisibilityNode(this.point);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || other is VisibilityNode && point == other.point;
+
+  @override
+  int get hashCode => point.hashCode;
+}
+
+class VisibilityGraph {
+  final List<VisibilityNode> nodes = [];
+
+  // 🚨 CORRIGÉ : On enlève le '_' pour la rendre publique
+  final Map<VisibilityNode, List<VisibilityNode>> adjacencyList = {};
+
+  void addNode(VisibilityNode node) {
+    if (!nodes.contains(node)) {
+      nodes.add(node);
+      adjacencyList[node] = [];
+    }
+  }
+
+  void addEdge(VisibilityNode a, VisibilityNode b, List<Rect> obstacles) {
+    if (a == b) return;
+    if (_isVisible(a.point, b.point, obstacles)) {
+      if (!adjacencyList[a]!.contains(b)) adjacencyList[a]!.add(b);
+      if (!adjacencyList[b]!.contains(a)) adjacencyList[b]!.add(a);
+    }
+  }
+
+  bool _isVisible(Offset a, Offset b, List<Rect> obstacles) {
+    for (final obstacle in obstacles) {
+      if (_segmentIntersectsRect(a, b, obstacle)) return false;
+    }
+    return true;
+  }
+
+  bool _segmentIntersectsRect(Offset a, Offset b, Rect rect) {
+    final inner = rect.deflate(1.0);
+    if (inner.contains(a) || inner.contains(b)) return true;
+
+    return _segsCross(a, b, rect.topLeft, rect.topRight) ||
+        _segsCross(a, b, rect.topRight, rect.bottomRight) ||
+        _segsCross(a, b, rect.bottomRight, rect.bottomLeft) ||
+        _segsCross(a, b, rect.bottomLeft, rect.topLeft);
+  }
+
+  bool _segsCross(Offset a1, Offset a2, Offset b1, Offset b2) {
+    final d1 = _cross2d(b1, b2, a1);
+    final d2 = _cross2d(b1, b2, a2);
+    final d3 = _cross2d(a1, a2, b1);
+    final d4 = _cross2d(a1, a2, b2);
+    return (d1 * d2 < 0) && (d3 * d4 < 0);
+  }
+
+  double _cross2d(Offset o, Offset a, Offset b) =>
+      (a.dx - o.dx) * (b.dy - o.dy) - (a.dy - o.dy) * (b.dx - o.dx);
+
+  List<Offset> findPath(VisibilityNode start, VisibilityNode end) {
+    if (start == end) return [start.point];
+
+    final distances = <VisibilityNode, double>{};
+    final previous = <VisibilityNode, VisibilityNode>{};
+
+    for (final node in nodes) {
+      distances[node] = double.infinity;
+    }
+    distances[start] = 0.0;
+
+    final priorityQueue = PriorityQueue<VisibilityNode>(
+      (a, b) => distances[a]!.compareTo(distances[b]!),
+    );
+    priorityQueue.add(start);
+
+    while (priorityQueue.isNotEmpty) {
+      final current = priorityQueue.removeFirst();
+
+      if (current == end) return _reconstructPath(previous, end);
+
+      for (final neighbor in adjacencyList[current]!) {
+        final alt =
+            distances[current]! + (current.point - neighbor.point).distance;
+        if (alt < distances[neighbor]!) {
+          distances[neighbor] = alt;
+          previous[neighbor] = current;
+          priorityQueue.add(neighbor);
+        }
+      }
+    }
+    return [];
+  }
+
+  List<Offset> _reconstructPath(
+    Map<VisibilityNode, VisibilityNode> previous,
+    VisibilityNode end,
+  ) {
+    final path = <Offset>[end.point];
+    VisibilityNode? current = previous[end];
+    while (current != null) {
+      path.add(current.point);
+      current = previous[current];
+    }
+    return path.reversed.toList();
+  }
+}
+
+
+===== ./lib/engine/security_checker.dart =====
+// ============================================================
+// FILE: lib/engine/security_checker.dart
+// FIX : _checkCompatibilityMatrix() utilisait la matrice de la
+//       broche SOURCE et cherchait si le type DESTINATION y figurait.
+//       Le CdC §6.2 dit l'inverse : "le type de la broche SOURCE
+//       figure dans la compatibility_matrix de la broche DESTINATION".
+//       → on utilise maintenant la matrice du composant DESTINATION
+//         et on vérifie que le type SOURCE y est autorisé.
+// ============================================================
+
+import 'package:collection/collection.dart';
+import '../models/diagram_models.dart';
+import '../models/contract.dart';
+import '../data/hardware_catalog.dart';
+
+/// Moteur de sécurité (CdC Section 6.2)
+class SecurityChecker {
+  final List<DiagramPart> parts;
+  final List<DiagramConnection> connections;
+  final IoTContract? contract;
+  final HardwareCatalog hardwareCatalog;
+
+  SecurityChecker({
+    required this.parts,
+    required this.connections,
+    this.contract,
+    required this.hardwareCatalog,
+  });
+
+  Future<List<SecurityAlert>> check() async {
+    final alerts = <SecurityAlert>[];
+
+    alerts.addAll(_checkConnectionRules());
+    alerts.addAll(_checkCompatibilityMatrix()); // Règle centrale CdC §6.2
+    alerts.addAll(_checkComponentRules());
+
+    if (contract != null) {
+      alerts.addAll(_checkTopologyRules());
+    }
+
+    return alerts;
+  }
+
+  List<SecurityAlert> _checkConnectionRules() {
+    final alerts = <SecurityAlert>[];
+    final graph = _buildConnectionGraph();
+
+    final visited = <String>{};
+    int netIndex = 1;
+
+    for (final startPin in graph.keys) {
+      if (visited.contains(startPin)) continue;
+
+      final net = <String>{};
+      final stack = [startPin];
+
+      while (stack.isNotEmpty) {
+        final current = stack.removeLast();
+        if (visited.add(current)) {
+          net.add(current);
+          stack.addAll(graph[current] ?? {});
+        }
+      }
+
+      if (net.isNotEmpty) {
+        _checkNetRules(net, netIndex, alerts);
+        netIndex++;
+      }
+    }
+
+    return alerts;
+  }
+
+  Map<String, Set<String>> _buildConnectionGraph() {
+    final graph = <String, Set<String>>{};
+
+    for (final conn in connections) {
+      final fromPin = '${conn.fromPartId}:${conn.fromPinName}';
+      final toPin = '${conn.toPartId}:${conn.toPinName}';
+
+      graph.putIfAbsent(fromPin, () => {}).add(toPin);
+      graph.putIfAbsent(toPin, () => {}).add(fromPin);
+    }
+
+    return graph;
+  }
+
+  void _checkNetRules(
+    Set<String> net,
+    int netIndex,
+    List<SecurityAlert> alerts,
+  ) {
+    final pinInfos = <String, ({String type, String? domain})>{};
+    for (final pin in net) {
+      final info = _getPinInfo(pin);
+      if (info != null) {
+        pinInfos[pin] = info;
+      }
+    }
+
+    final types = <String>{};
+    for (final info in pinInfos.values) {
+      types.add(info.type);
+    }
+
+    // Règle 1 : court-circuit par domaine (VDD != VDDA)
+    if (_hasPower(types) && types.contains('gnd')) {
+      final powerDomains = pinInfos.values
+          .where((info) => info.type.startsWith('power_'))
+          .map((info) => info.domain)
+          .toSet();
+      final gndDomains = pinInfos.values
+          .where((info) => info.type == 'gnd')
+          .map((info) => info.domain)
+          .toSet();
+
+      for (final powerDomain in powerDomains) {
+        for (final gndDomain in gndDomains) {
+          if (powerDomain != null &&
+              gndDomain != null &&
+              powerDomain == gndDomain) {
+            alerts.add(
+              SecurityAlert(
+                severity: 'critical',
+                code: 'SHORT_CIRCUIT',
+                message:
+                    'Net $netIndex: Court-circuit detecte dans le domaine '
+                    '$powerDomain (alimentation + masse) !',
+              ),
+            );
+            return;
+          }
+        }
+      }
+    }
+
+    // Règle 2 : conflit de tension par domaine
+    if (types.contains('power_5v') && types.contains('power_3v3')) {
+      final power5vDomains = pinInfos.values
+          .where((info) => info.type == 'power_5v')
+          .map((info) => info.domain)
+          .toSet();
+      final power3v3Domains = pinInfos.values
+          .where((info) => info.type == 'power_3v3')
+          .map((info) => info.domain)
+          .toSet();
+
+      for (final domain in power5vDomains.intersection(power3v3Domains)) {
+        alerts.add(
+          SecurityAlert(
+            severity: 'critical',
+            code: 'VOLTAGE_MISMATCH',
+            message:
+                'Net $netIndex: Conflit de tension dans le domaine $domain '
+                '(5V + 3.3V). Convertisseur de niveau requis.',
+          ),
+        );
+      }
+    }
+
+    // Règle 3 : UART TX-TX ou RX-RX
+    final txCount = pinInfos.values.where((i) => i.type == 'uart_tx').length;
+    final rxCount = pinInfos.values.where((i) => i.type == 'uart_rx').length;
+
+    if (txCount >= 2) {
+      alerts.add(
+        SecurityAlert(
+          severity: 'critical',
+          code: 'UART_COLLISION',
+          message:
+              'Net $netIndex: $txCount broches TX connectees ensemble. '
+              'Il faut TX vers RX.',
+        ),
+      );
+    }
+    if (rxCount >= 2) {
+      alerts.add(
+        SecurityAlert(
+          severity: 'critical',
+          code: 'UART_COLLISION',
+          message:
+              'Net $netIndex: $rxCount broches RX connectees ensemble. '
+              'Il faut TX vers RX.',
+        ),
+      );
+    }
+    // Règle I2C SDA>2/SCL>2 supprimée (faux positif sur bus multi-esclaves).
+  }
+
+  // Méthode synchrone unique, firstWhereOrNull partout.
+  ({String type, String? domain})? _getPinInfo(String pinKey) {
+    final segments = pinKey.split(':');
+    if (segments.length != 2) return null;
+
+    final partId = segments[0];
+    final pinId = segments[1];
+
+    final part = parts.firstWhereOrNull((p) => p.id == partId);
+    if (part == null) return null;
+
+    final componentDef = hardwareCatalog.getComponentDef(part.type);
+    if (componentDef == null) return null;
+
+    final pinDef = componentDef.getPinById(pinId);
+    if (pinDef == null) return null;
+
+    return (type: pinDef.type, domain: pinDef.domain);
+  }
+
+  /// Règle centrale CdC §6.2.
+  ///
+  /// Pour chaque connexion on vérifie que le TYPE DE LA BROCHE SOURCE figure
+  /// dans la compatibility_matrix DE LA BROCHE DESTINATION (repli sur la
+  /// matrice globale si le composant destination n'a pas sa propre matrice).
+  ///
+  /// CORRECTION v3→v4 :
+  ///   Le code v3 utilisait la matrice de la broche SOURCE et vérifiait si le
+  ///   type DESTINATION y était autorisé — sens INVERSE de ce que dit le CdC.
+  ///   Exemple du problème : gnd → passive
+  ///     • Ancien code : arduinoMatrix["gnd"] = ["gnd"]
+  ///                     "passive" absent → FAUSSE ALERTE PIN_TYPE_INCOMPATIBLE
+  ///     • Code corrigé : globalMatrix["passive"] = ["digital_io","power_5v",
+  ///                       "power_3v3","gnd"]
+  ///                     "gnd" présent → connexion valide ✓
+  List<SecurityAlert> _checkCompatibilityMatrix() {
+    final alerts = <SecurityAlert>[];
+
+    for (final conn in connections) {
+      final fromKey = '${conn.fromPartId}:${conn.fromPinName}';
+      final toKey = '${conn.toPartId}:${conn.toPinName}';
+
+      final fromInfo = _getPinInfo(fromKey);
+      final toInfo = _getPinInfo(toKey);
+      if (fromInfo == null || toInfo == null) continue;
+
+      // Alerte broche not_connected (CdC §6.1)
+      if (fromInfo.type == 'not_connected' || toInfo.type == 'not_connected') {
+        alerts.add(
+          SecurityAlert(
+            severity: 'critical',
+            code: 'NOT_CONNECTED_PIN',
+            message:
+                'Connexion interdite sur une broche not_connected : '
+                '${conn.fromPartId}.${conn.fromPinName} vers '
+                '${conn.toPartId}.${conn.toPinName}.',
+          ),
+        );
+        continue;
+      }
+
+      // ---------------------------------------------------------------
+      // CORRIGÉ : on interroge la matrice du composant DESTINATION.
+      // On cherche si le TYPE SOURCE est dans la liste des types autorisés
+      // à se connecter à ce type de broche destination.
+      // ---------------------------------------------------------------
+      final toPart = parts.firstWhereOrNull((p) => p.id == conn.toPartId);
+      final toDef =
+          toPart != null ? hardwareCatalog.getComponentDef(toPart.type) : null;
+
+      final matrix = (toDef?.compatibilityMatrix.isNotEmpty == true)
+          ? toDef!.compatibilityMatrix
+          : hardwareCatalog.globalCompatibilityMatrix;
+
+      // allowedSources = types SOURCE autorisés à se connecter à toInfo.type
+      final allowedSources = matrix[toInfo.type];
+      if (allowedSources == null || allowedSources.isEmpty) continue;
+
+      if (!allowedSources.contains(fromInfo.type)) {
+        alerts.add(
+          SecurityAlert(
+            severity: 'critical',
+            code: 'PIN_TYPE_INCOMPATIBLE',
+            message:
+                'Connexion incompatible : ${conn.fromPartId}.${conn.fromPinName} '
+                '(type: ${fromInfo.type}) vers ${conn.toPartId}.${conn.toPinName} '
+                '(type: ${toInfo.type}). '
+                'Types autorises en source pour ${toInfo.type} : '
+                '${allowedSources.join(", ")}.',
+          ),
+        );
+      }
+    }
+
+    return alerts;
+  }
+
+  List<SecurityAlert> _checkComponentRules() {
+    final alerts = <SecurityAlert>[];
+
+    for (final part in parts) {
+      final componentDef = hardwareCatalog.getComponentDef(part.type);
+      if (componentDef == null) continue;
+
+      // Les MCU sont alimentés par USB/Jack : pas de vérif. alimentation.
+      if (componentDef.category == 'MCU') continue;
+
+      final powerDomains = componentDef.pins
+          .where((p) => p.type.startsWith('power_'))
+          .map((p) => p.domain)
+          .toSet();
+
+      for (final domain in powerDomains) {
+        if (domain != null && !_hasDomainPowerConnection(part.id, domain)) {
+          alerts.add(
+            SecurityAlert(
+              severity: 'warning',
+              code: 'NO_POWER_DOMAIN',
+              message:
+                  'Composant ${part.id} (${part.type}): Aucune connexion '
+                  'd alimentation pour le domaine $domain.',
+            ),
+          );
+        }
+      }
+
+      final gndPins =
+          componentDef.pins.where((p) => p.type == 'gnd').toList();
+      if (gndPins.isNotEmpty && !_hasGroundConnection(part.id)) {
+        alerts.add(
+          SecurityAlert(
+            severity: 'warning',
+            code: 'NO_GROUND',
+            message:
+                'Composant ${part.id} (${part.type}): Aucune connexion '
+                'de masse detectee.',
+          ),
+        );
+      }
+    }
+
+    return alerts;
+  }
+
+  bool _hasPowerConnection(String partId) {
+    return connections.any((conn) {
+      if (conn.fromPartId != partId && conn.toPartId != partId) return false;
+      final pinName =
+          conn.fromPartId == partId ? conn.fromPinName : conn.toPinName;
+      final pinInfo = _getPinInfo('$partId:$pinName');
+      return pinInfo?.type.startsWith('power_') == true;
+    });
+  }
+
+  bool _hasDomainPowerConnection(String partId, String? domain) {
+    if (domain == null) return _hasPowerConnection(partId);
+    return connections.any((conn) {
+      if (conn.fromPartId != partId && conn.toPartId != partId) return false;
+      final pinName =
+          conn.fromPartId == partId ? conn.fromPinName : conn.toPinName;
+      final pinInfo = _getPinInfo('$partId:$pinName');
+      return pinInfo?.type.startsWith('power_') == true &&
+          pinInfo?.domain == domain;
+    });
+  }
+
+  bool _hasGroundConnection(String partId) {
+    return connections.any((conn) {
+      if (conn.fromPartId != partId && conn.toPartId != partId) return false;
+      final pinName =
+          conn.fromPartId == partId ? conn.fromPinName : conn.toPinName;
+      final pinInfo = _getPinInfo('$partId:$pinName');
+      return pinInfo?.type == 'gnd';
+    });
+  }
+
+  bool _hasPower(Set<String> types) => types.any((t) => t.startsWith('power_'));
+
+  List<SecurityAlert> _checkTopologyRules() {
+    final alerts = <SecurityAlert>[];
+    if (contract == null) return alerts;
+
+    if (contract!.topology.masterNode != null &&
+        contract!.topology.slaveNodes.isEmpty) {
+      alerts.add(
+        SecurityAlert(
+          severity: 'warning',
+          code: 'NO_SLAVES',
+          message:
+              'Topologie: Le noeud maitre ${contract!.topology.masterNode} '
+              'n a aucun esclave.',
+        ),
+      );
+    }
+
+    for (final node in contract!.hardwareNodes) {
+      if (!parts.any((p) => p.id == node.nodeId)) {
+        alerts.add(
+          SecurityAlert(
+            severity: 'warning',
+            code: 'MISSING_NODE',
+            message:
+                'Contrat: Le noeud ${node.nodeId} est declare mais n existe '
+                'pas dans le schema.',
+          ),
+        );
+      }
+    }
+
+    return alerts;
+  }
+}
+
+===== ./lib/main.dart =====
+//seia_ide/lib/main.dart
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'state/schematic_state.dart';
+import 'state/committed_state.dart';
+import 'state/security_state.dart';
+import 'state/orchestration_state.dart';
+import 'widgets/schematic_workspace.dart';
+import 'data/hardware_catalog.dart';
+import 'ai/llm_client.dart';
+import 'state/ai_state.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await HardwareCatalog().initialize();
+
+  runApp(const SEIAApp());
+}
+
+class SEIAApp extends StatelessWidget {
+  const SEIAApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => SchematicState()),
+        ChangeNotifierProvider(create: (_) => CommittedState()),
+        ChangeNotifierProvider(create: (_) => SecurityState()),
+        ChangeNotifierProvider(
+          create: (_) => AIState(
+            llmClient: LLMClient(
+              apiKey:
+                  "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",
+            ),
+          ),
+        ),
+        ChangeNotifierProvider<OrchestrationState>(
+          create: (context) => OrchestrationState(
+            schematicState: context.read<SchematicState>(),
+            committedState: context.read<CommittedState>(),
+            securityState: context.read<SecurityState>(),
+          ),
+        ),
+      ],
+      child: MaterialApp(
+        title: 'SEIA IDE - Industrial Grade',
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: Colors.blue,
+            brightness: Brightness.light,
+          ),
+        ),
+        debugShowCheckedModeBanner: false,
+        home: const HomePage(),
+      ),
+    );
+  }
+}
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadDemoProject();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('SEIA IDE - Industrial Grade'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _loadDemoProject,
+            tooltip: 'Charger le projet de démonstration',
+          ),
+          IconButton(
+            icon: const Icon(Icons.help),
+            onPressed: () {},
+            tooltip: 'Aide',
+          ),
+        ],
+      ),
+      body: const SchematicWorkspace(),
+    );
+  }
+
+  void _loadDemoProject() {
+    final schematicState = context.read<SchematicState>();
+    schematicState.loadWokwiProject(_getDemoWokwiJson());
+  }
+
+  Map<String, dynamic> _getDemoWokwiJson() {
+    return {
+      "version": 1,
+      "author": "Uri Shaked",
+      "editor": "wokwi",
+      "parts": [
+        {
+          "type": "wokwi-arduino-uno",
+          "id": "uno",
+          "top": 185,
+          "left": 71,
+          "attrs": {},
+        },
+        {
+          "type": "wokwi-buzzer",
+          "id": "buzzer",
+          "top": 220,
+          "left": 380,
+          "rotate": 90,
+          "attrs": {"volume": "0.2"},
+        },
+        {
+          "type": "wokwi-pushbutton",
+          "id": "btn1",
+          "top": 70,
+          "left": 0,
+          "rotate": 90,
+          "attrs": {"color": "red", "key": "1"},
+        },
+        {
+          "type": "wokwi-pushbutton",
+          "id": "btn2",
+          "top": 70,
+          "left": 50,
+          "rotate": 90,
+          "attrs": {"color": "orange", "key": "2"},
+        },
+        {
+          "type": "wokwi-pushbutton",
+          "id": "btn3",
+          "top": 70,
+          "left": 100,
+          "rotate": 90,
+          "attrs": {"color": "yellow", "key": "3"},
+        },
+        {
+          "type": "wokwi-pushbutton",
+          "id": "btn4",
+          "top": 70,
+          "left": 150,
+          "rotate": 90,
+          "attrs": {"color": "green", "key": "4"},
+        },
+        {
+          "type": "wokwi-pushbutton",
+          "id": "btn5",
+          "top": 70,
+          "left": 200,
+          "rotate": 90,
+          "attrs": {"color": "cyan", "key": "5"},
+        },
+        {
+          "type": "wokwi-pushbutton",
+          "id": "btn6",
+          "top": 70,
+          "left": 250,
+          "rotate": 90,
+          "attrs": {"color": "blue", "key": "6"},
+        },
+        {
+          "type": "wokwi-pushbutton",
+          "id": "btn7",
+          "top": 70,
+          "left": 300,
+          "rotate": 90,
+          "attrs": {"color": "purple", "key": "7"},
+        },
+        {
+          "type": "wokwi-pushbutton",
+          "id": "btn8",
+          "top": 70,
+          "left": 350,
+          "rotate": 90,
+          "attrs": {"color": "red", "key": "8"},
+        },
+      ],
+      "connections": [
+        [
+          "uno:GND.1",
+          "buzzer:1",
+          "black",
+          ["v-16", "*", "h-18"],
+        ],
+        [
+          "uno:8",
+          "buzzer:2",
+          "gold",
+          ["v-24", "*", "h-10"],
+        ],
+        [
+          "uno:12",
+          "btn1:1.r",
+          "red",
+          ["v-24", "h0"],
+        ],
+        [
+          "uno:GND.1",
+          "btn1:2.r",
+          "black",
+          ["v-16", "h0"],
+        ],
+        [
+          "uno:11",
+          "btn2:1.r",
+          "orange",
+          ["v-32", "h0"],
+        ],
+        [
+          "uno:GND.1",
+          "btn2:2.r",
+          "black",
+          ["v-16", "h0"],
+        ],
+        [
+          "uno:10",
+          "btn3:1.r",
+          "yellow",
+          ["v-38", "h0"],
+        ],
+        [
+          "uno:GND.1",
+          "btn3:2.r",
+          "black",
+          ["v-16", "h0"],
+        ],
+        [
+          "uno:9",
+          "btn4:1.r",
+          "green",
+          ["v-46", "h20"],
+        ],
+        [
+          "uno:GND.1",
+          "btn4:2.r",
+          "black",
+          ["v-16", "h0"],
+        ],
+        [
+          "uno:7",
+          "btn5:1.r",
+          "cyan",
+          ["v-56", "h0"],
+        ],
+        [
+          "uno:GND.1",
+          "btn5:2.r",
+          "black",
+          ["v-16", "h0"],
+        ],
+        [
+          "uno:6",
+          "btn6:1.r",
+          "blue",
+          ["v-48", "h0"],
+        ],
+        [
+          "uno:GND.1",
+          "btn6:2.r",
+          "black",
+          ["v-16", "h0"],
+        ],
+        [
+          "uno:5",
+          "btn7:1.r",
+          "purple",
+          ["v-40", "h0"],
+        ],
+        [
+          "uno:GND.1",
+          "btn7:2.r",
+          "black",
+          ["v-16", "h0"],
+        ],
+        [
+          "uno:4",
+          "btn8:1.r",
+          "red",
+          ["v-32", "h0"],
+        ],
+        [
+          "uno:GND.1",
+          "btn8:2.r",
+          "black",
+          ["v-16", "h0"],
+        ],
+      ],
+    };
+  }
+}
+
+
+===== ./lib/models/contract.dart =====
+//seia_ide/lib/models/contract.dart
+import 'package:collection/collection.dart';
+
+/// Alerte de sécurité (CdC Section 6.2)
+class SecurityAlert {
+  final String severity; // 'critical', 'warning', 'info'
+  final String code; // 'SHORT_CIRCUIT', 'VOLTAGE_MISMATCH', etc.
+  final String message; // Description lisible
+
+  const SecurityAlert({
+    required this.severity,
+    required this.code,
+    required this.message,
+  });
+
+  factory SecurityAlert.fromJson(Map<String, dynamic> json) {
+    return SecurityAlert(
+      severity: json['severity'] as String,
+      code: json['code'] as String,
+      message: json['message'] as String,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'severity': severity,
+    'code': code,
+    'message': message,
+  };
+}
+
+/// Modèle d'une broche (depuis la fiche JSON - CdC Section 6.1)
+class PinDef {
+  final String id;
+  final String type; // power_5v, gnd, i2c_sda, etc.
+  final String? label;
+  final String? notes;
+  final String? domain; // VDD, VDDA, VBAT, etc.
+
+  PinDef({
+    required this.id,
+    required this.type,
+    this.label,
+    this.notes,
+    this.domain,
+  });
+
+  factory PinDef.fromJson(Map<String, dynamic> json) {
+    return PinDef(
+      id: json['id'] as String,
+      type: json['type'] as String,
+      label: json['label'] as String?,
+      notes: json['notes'] as String?,
+      domain: json['domain'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'type': type,
+    'label': label,
+    'notes': notes,
+    'domain': domain,
+  };
+}
+
+/// Modèle d'un composant (fiche technique - CdC Section 6.1)
+class ComponentDef {
+  final String componentId;
+  final String category; // MCU, Sensor, Actuator, etc.
+  final String? operatingVoltage;
+  final int? maxCurrentPerPinMA;
+  final String source;
+  final List<PinDef> pins;
+  final Map<String, List<String>> compatibilityMatrix;
+
+  ComponentDef({
+    required this.componentId,
+    required this.category,
+    this.operatingVoltage,
+    this.maxCurrentPerPinMA,
+    required this.source,
+    required this.pins,
+    this.compatibilityMatrix = const {},
+  });
+
+  factory ComponentDef.fromJson(Map<String, dynamic> json) {
+    return ComponentDef(
+      componentId: json['component_id'] as String,
+      category: json['category'] as String,
+      operatingVoltage: json['operating_voltage'] as String?,
+      maxCurrentPerPinMA: json['max_current_per_pin_mA'] as int?,
+      source: json['source'] as String,
+      pins: (json['pins'] as List<dynamic>)
+          .map((p) => PinDef.fromJson(p as Map<String, dynamic>))
+          .toList(),
+      compatibilityMatrix:
+          (json['compatibility_matrix'] as Map<String, dynamic>?)?.map(
+            (k, v) => MapEntry(
+              k,
+              (v as List<dynamic>).map((e) => e as String).toList(),
+            ),
+          ) ??
+          {},
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'component_id': componentId,
+    'category': category,
+    'operating_voltage': operatingVoltage,
+    'max_current_per_pin_mA': maxCurrentPerPinMA,
+    'source': source,
+    'pins': pins.map((p) => p.toJson()).toList(),
+    'compatibility_matrix': compatibilityMatrix,
+  };
+
+  // CORRIGÉ : firstWhereOrNull au lieu de try/catch
+  PinDef? getPinById(String id) => pins.firstWhereOrNull((pin) => pin.id == id);
+}
+
+/// Modèle du catalogue des composants
+class ComponentCatalog {
+  final List<ComponentDef> components;
+  final Map<String, List<String>> globalCompatibilityMatrix;
+
+  ComponentCatalog({
+    required this.components,
+    required this.globalCompatibilityMatrix,
+  });
+
+  factory ComponentCatalog.fromJson(Map<String, dynamic> json) {
+    return ComponentCatalog(
+      components: (json['components'] as List<dynamic>)
+          .map((c) => ComponentDef.fromJson(c as Map<String, dynamic>))
+          .toList(),
+      globalCompatibilityMatrix:
+          (json['compatibility_matrix'] as Map<String, dynamic>).map(
+            (key, value) => MapEntry(
+              key,
+              (value as List<dynamic>).map((e) => e as String).toList(),
+            ),
+          ),
+    );
+  }
+
+  ComponentDef? getComponentById(String componentId) =>
+      components.firstWhereOrNull((c) => c.componentId == componentId);
+}
+
+/// Topologie du système (CdC Section 5.3 - Listing 1)
+class Topology {
+  final String? masterNode;
+  final List<String> slaveNodes;
+  final String? cloudUiNode;
+  final String communication;
+
+  Topology({
+    this.masterNode,
+    this.slaveNodes = const [],
+    this.cloudUiNode,
+    required this.communication,
+  });
+
+  factory Topology.fromJson(Map<String, dynamic> json) {
+    return Topology(
+      masterNode: json['master_node'] as String?,
+      slaveNodes:
+          (json['slave_nodes'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          [],
+      cloudUiNode: json['cloud_ui_node'] as String?,
+      communication: json['communication'] as String,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'master_node': masterNode,
+    'slave_nodes': slaveNodes,
+    'cloud_ui_node': cloudUiNode,
+    'communication': communication,
+  };
+}
+
+/// Utilisation d'une broche (CdC Section 5.3)
+class PinUsage {
+  final String pin;
+  final String type;
+  final String connectedTo;
+
+  PinUsage({required this.pin, required this.type, required this.connectedTo});
+
+  factory PinUsage.fromJson(Map<String, dynamic> json) {
+    return PinUsage(
+      pin: json['pin'] as String,
+      type: json['type'] as String,
+      connectedTo: json['connected_to'] as String,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'pin': pin,
+    'type': type,
+    'connected_to': connectedTo,
+  };
+}
+
+/// Capteur (CdC Section 5.3)
+class Sensor {
+  final String type;
+  final String model;
+  final String connection;
+  final String unit;
+
+  Sensor({
+    required this.type,
+    required this.model,
+    required this.connection,
+    required this.unit,
+  });
+
+  factory Sensor.fromJson(Map<String, dynamic> json) {
+    return Sensor(
+      type: json['type'] as String,
+      model: json['model'] as String,
+      connection: json['connection'] as String,
+      unit: json['unit'] as String,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'type': type,
+    'model': model,
+    'connection': connection,
+    'unit': unit,
+  };
+}
+
+/// Modèle de Machine Learning (CdC Section 7)
+class MLModel {
+  final String mode;
+  final String algorithm;
+  final String target;
+  final String artifactFormat;
+  final String trainingHost;
+  final String deploymentTarget;
+
+  MLModel({
+    required this.mode,
+    required this.algorithm,
+    required this.target,
+    required this.artifactFormat,
+    required this.trainingHost,
+    required this.deploymentTarget,
+  });
+
+  factory MLModel.fromJson(Map<String, dynamic> json) {
+    return MLModel(
+      mode: json['mode'] as String,
+      algorithm: json['algorithm'] as String,
+      target: json['target'] as String,
+      artifactFormat: json['artifact_format'] as String,
+      trainingHost: json['training_host'] as String,
+      deploymentTarget: json['deployment_target'] as String,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'mode': mode,
+    'algorithm': algorithm,
+    'target': target,
+    'artifact_format': artifactFormat,
+    'training_host': trainingHost,
+    'deployment_target': deploymentTarget,
+  };
+}
+
+/// Nœud matériel (MCU ou périphérique - CdC Section 5.3)
+/// CORRIGÉ (Algo D) : sensors et securityAlerts déplacés ICI (par nœud),
+/// conformément au Listing 1 du CdC §5.3 — ils n'étaient avant qu'au niveau
+/// racine d'IoTContract, ce qui ne correspondait pas au contrat JSON exemple.
+class HardwareNode {
+  final String nodeId;
+  final String mcuType;
+  final String role;
+  final String? componentSheetRef;
+  final List<PinUsage> pinsUsed;
+  final List<Sensor> sensors;
+  final List<SecurityAlert> securityAlerts;
+  final List<MLModel>? mlModels;
+  final String? codeCpp;
+  final String? codePython;
+
+  HardwareNode({
+    required this.nodeId,
+    required this.mcuType,
+    required this.role,
+    this.componentSheetRef,
+    this.pinsUsed = const [],
+    this.sensors = const [],
+    this.securityAlerts = const [],
+    this.mlModels,
+    this.codeCpp,
+    this.codePython,
+  });
+
+  factory HardwareNode.fromJson(Map<String, dynamic> json) {
+    return HardwareNode(
+      nodeId: json['node_id'] as String,
+      mcuType: json['mcu_type'] as String,
+      role: json['role'] as String,
+      componentSheetRef: json['component_sheet_ref'] as String?,
+      pinsUsed:
+          (json['pins_used'] as List<dynamic>?)
+              ?.map((p) => PinUsage.fromJson(p as Map<String, dynamic>))
+              .toList() ??
+          [],
+      sensors:
+          (json['sensors'] as List<dynamic>?)
+              ?.map((s) => Sensor.fromJson(s as Map<String, dynamic>))
+              .toList() ??
+          [],
+      securityAlerts:
+          (json['security_alerts'] as List<dynamic>?)
+              ?.map((a) => SecurityAlert.fromJson(a as Map<String, dynamic>))
+              .toList() ??
+          [],
+      mlModels: (json['ml_models'] as List<dynamic>?)
+          ?.map((m) => MLModel.fromJson(m as Map<String, dynamic>))
+          .toList(),
+      codeCpp: json['code_cpp'] as String?,
+      codePython: json['code_python'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'node_id': nodeId,
+    'mcu_type': mcuType,
+    'role': role,
+    'component_sheet_ref': componentSheetRef,
+    'pins_used': pinsUsed.map((p) => p.toJson()).toList(),
+    'sensors': sensors.map((s) => s.toJson()).toList(),
+    'security_alerts': securityAlerts.map((a) => a.toJson()).toList(),
+    'ml_models': mlModels?.map((m) => m.toJson()).toList(),
+    'code_cpp': codeCpp,
+    'code_python': codePython,
+  };
+
+  // AJOUTÉ : indispensable pour la chaîne d'agents IA (Architecte → Embarqué → Master → UI)
+  HardwareNode copyWith({
+    String? role,
+    List<PinUsage>? pinsUsed,
+    List<Sensor>? sensors,
+    List<SecurityAlert>? securityAlerts,
+    List<MLModel>? mlModels,
+    String? codeCpp,
+    String? codePython,
+  }) {
+    return HardwareNode(
+      nodeId: nodeId,
+      mcuType: mcuType,
+      role: role ?? this.role,
+      componentSheetRef: componentSheetRef,
+      pinsUsed: pinsUsed ?? this.pinsUsed,
+      sensors: sensors ?? this.sensors,
+      securityAlerts: securityAlerts ?? this.securityAlerts,
+      mlModels: mlModels ?? this.mlModels,
+      codeCpp: codeCpp ?? this.codeCpp,
+      codePython: codePython ?? this.codePython,
+    );
+  }
+}
+
+/// Contrat IA complet (CdC Section 5.3 - Listing 1)
+/// CORRIGÉ (Algo D) : sensors/securityAlerts ne sont plus des champs racine —
+/// ce sont maintenant des accesseurs agrégés calculés depuis les hardwareNodes.
+class IoTContract {
+  final String contractVersion;
+  final Topology topology;
+  final List<HardwareNode> hardwareNodes;
+  final Map<String, dynamic>? communication;
+  final String? codeCpp;
+  final String? codePython;
+
+  IoTContract({
+    required this.contractVersion,
+    required this.topology,
+    required this.hardwareNodes,
+    this.communication,
+    this.codeCpp,
+    this.codePython,
+  });
+
+  /// Vue agrégée de tous les capteurs, tous nœuds confondus (lecture seule)
+  List<Sensor> get sensors => hardwareNodes.expand((n) => n.sensors).toList();
+
+  /// Vue agrégée de toutes les alertes, tous nœuds confondus (lecture seule)
+  List<SecurityAlert> get securityAlerts =>
+      hardwareNodes.expand((n) => n.securityAlerts).toList();
+
+  factory IoTContract.fromJson(Map<String, dynamic> json) {
+    return IoTContract(
+      contractVersion: json['contract_version'] as String,
+      topology: Topology.fromJson(json['topology'] as Map<String, dynamic>),
+      hardwareNodes: (json['hardware_nodes'] as List<dynamic>)
+          .map((n) => HardwareNode.fromJson(n as Map<String, dynamic>))
+          .toList(),
+      communication: json['communication'] as Map<String, dynamic>?,
+      codeCpp: json['code_cpp'] as String?,
+      codePython: json['code_python'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'contract_version': contractVersion,
+    'topology': topology.toJson(),
+    'hardware_nodes': hardwareNodes.map((n) => n.toJson()).toList(),
+    'communication': communication,
+    'code_cpp': codeCpp,
+    'code_python': codePython,
+  };
+
+  // AJOUTÉ : pour la chaîne d'agents IA
+  IoTContract copyWith({
+    List<HardwareNode>? hardwareNodes,
+    Map<String, dynamic>? communication,
+    String? codeCpp,
+    String? codePython,
+  }) {
+    return IoTContract(
+      contractVersion: contractVersion,
+      topology: topology,
+      hardwareNodes: hardwareNodes ?? this.hardwareNodes,
+      communication: communication ?? this.communication,
+      codeCpp: codeCpp ?? this.codeCpp,
+      codePython: codePython ?? this.codePython,
+    );
+  }
+}
+
+
+===== ./lib/models/diagram_models.dart =====
+//seia_ide/lib/models/diagram_models.dart
+import 'package:flutter/widgets.dart';
+
+/// Modèle d'un composant dans le schéma (compatible JSON Wokwi)
+class DiagramPart {
+  final String id;
+  final String type;
+  double top;
+  double left;
+  double rotate;
+  final Map<String, dynamic> attrs;
+
+  DiagramPart({
+    required this.id,
+    required this.type,
+    required this.top,
+    required this.left,
+    this.rotate = 0.0,
+    this.attrs = const {},
+  });
+
+  factory DiagramPart.fromJson(Map<String, dynamic> json) {
+    return DiagramPart(
+      id: json['id'] as String,
+      type: json['type'] as String,
+      top: (json['top'] as num).toDouble(),
+      left: (json['left'] as num).toDouble(),
+      rotate: (json['rotate'] as num?)?.toDouble() ?? 0.0,
+      attrs: json['attrs'] != null
+          ? Map<String, dynamic>.from(json['attrs'] as Map)
+          : {},
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'type': type,
+    'top': top,
+    'left': left,
+    'rotate': rotate,
+    'attrs': attrs,
+  };
+}
+
+/// Modèle d'une connexion (format Wokwi: ["partId:pinName", "partId:pinName", "color"])
+class DiagramConnection {
+  final String fromPartId;
+  final String fromPinName;
+  final String toPartId;
+  final String toPinName;
+  final String color;
+  final List<String>? routing;
+
+  DiagramConnection({
+    required this.fromPartId,
+    required this.fromPinName,
+    required this.toPartId,
+    required this.toPinName,
+    this.color = 'blue',
+    this.routing,
+  });
+
+  factory DiagramConnection.fromJson(List<dynamic> json) {
+    final from = (json[0] as String).split(':');
+    final to = (json[1] as String).split(':');
+    return DiagramConnection(
+      fromPartId: from[0],
+      fromPinName: from[1],
+      toPartId: to[0],
+      toPinName: to[1],
+      color: json.length > 2 ? json[2] as String : 'blue',
+      routing: json.length > 3 ? (json[3] as List).cast<String>() : null,
+    );
+  }
+
+  List<String> toWokwiFormat() => [
+    '$fromPartId:$fromPinName',
+    '$toPartId:$toPinName',
+    color,
+    if (routing != null) ...routing!,
+  ];
+}
+
+/// Position d'une broche (coordonnées géométriques)
+class PinPosition {
+  final String id;
+  final String label;
+  final String type;
+  final double x;
+  final double y;
+
+  const PinPosition({
+    required this.id,
+    required this.label,
+    required this.type,
+    required this.x,
+    required this.y,
+  });
+}
+
+/// Données d'un composant (taille + broches)
+class ComponentPinData {
+  final String componentId;
+  final Size size;
+  final Offset viewBoxOrigin;
+  final Map<String, PinPosition> pins;
+
+  const ComponentPinData({
+    required this.componentId,
+    required this.size,
+    this.viewBoxOrigin = Offset.zero,
+    required this.pins,
+  });
+}
+
+/// Base de données des positions des broches (chargée dynamiquement)
+class ComponentPinDatabase {
+  static final Map<String, ComponentPinData> data = {};
+
+  static ComponentPinData? get(String componentId) => data[componentId];
+}
+
+
+===== ./lib/state/ai_state.dart =====
+import 'package:flutter/material.dart';
+import '../models/contract.dart';
+import '../ai/llm_client.dart';
+import '../ai/agent_pipeline.dart';
+import '../ai/rag_service.dart'; // 👈 NOUVEL IMPORT OBLIGATOIRE
+
+enum AIPipelinePhase {
+  idle,
+  processingRAG,
+  architecting,
+  buildingFirmware,
+  buildingMaster,
+  configuringUI,
+  completed,
+  error,
+}
+
+class AIState extends ChangeNotifier {
+  final AgentPipeline _pipeline;
+  final RAGService _ragService = RAGService(); // 👈 INSTANCIATION DU RAG
+
+  AIPipelinePhase _currentPhase = AIPipelinePhase.idle;
+  IoTContract? _generatedContract;
+  List<Map<String, dynamic>> _uiDashboardConfig = [];
+  String? _errorMessage;
+  final List<String> _chatLogs = [];
+
+  AIState({required LLMClient llmClient})
+      : _pipeline = AgentPipeline(client: llmClient);
+
+  AIPipelinePhase get currentPhase => _currentPhase;
+  IoTContract? get generatedContract => _generatedContract;
+  List<Map<String, dynamic>> get uiDashboardConfig => _uiDashboardConfig;
+  String? get errorMessage => _errorMessage;
+  List<String> get chatLogs => List.unmodifiable(_chatLogs);
+
+  Future<void> generateProject(String userPrompt) async {
+    _currentPhase = AIPipelinePhase.processingRAG;
+    _errorMessage = null;
+    _chatLogs.add('👤 $userPrompt');
+    notifyListeners();
+
+    try {
+      _chatLogs.add('🤖 Recherche de patterns industriels similaires dans la base RAG...');
+      
+      // 🧠 LECTURE DE TES FICHES DE BUGS (RAG)
+      final ragContext = _ragService.retrieveContext(userPrompt);
+      if (ragContext.isNotEmpty) {
+        _chatLogs.add('✅ RAG : ${ragContext.length} règle(s) de sécurité/câblage trouvée(s).');
+      } else {
+        _chatLogs.add('⚠️ RAG : Aucun précédent trouvé. Conception from scratch.');
+      }
+
+      _currentPhase = AIPipelinePhase.architecting;
+      notifyListeners();
+
+      _chatLogs.add('🤖 Lancement de l\'Agent Architecte (Conception topologique)...');
+      final topologyContract = await _pipeline.runArchitect(
+        userRequirement: userPrompt,
+        ragContext: ragContext, // 👈 INJECTION DES RÈGLES DANS L'IA
+      );
+      _chatLogs.add('✅ Topologie matérielle validée par l\'Architecte.');
+
+      _currentPhase = AIPipelinePhase.buildingFirmware;
+      notifyListeners();
+      _chatLogs.add('🤖 Lancement de l\'Agent Embarqué (Génération du firmware C++)...');
+      final firmwareContract = await _pipeline.runEmbeddedDeveloper(
+        topologyContract,
+      );
+      _chatLogs.add('✅ Firmware MCU injecté avec succès.');
+
+      _currentPhase = AIPipelinePhase.buildingMaster;
+      notifyListeners();
+      _chatLogs.add('🤖 Lancement de l\'Agent Master (Génération de l\'orchestration Python)...');
+      final masterContract = await _pipeline.runMasterDeveloper(
+        firmwareContract,
+      );
+      _chatLogs.add('✅ Code d\'infrastructure Master généré.');
+
+      _currentPhase = AIPipelinePhase.configuringUI;
+      notifyListeners();
+      _chatLogs.add('🤖 Lancement de l\'Agent UI (Configuration des cartes de supervision)...');
+      final uiConfig = await _pipeline.runUIDeveloper(masterContract);
+
+      _generatedContract = masterContract;
+      _uiDashboardConfig = uiConfig;
+      _currentPhase = AIPipelinePhase.completed;
+      _chatLogs.add('🎉 Architecture IoT & IA Embarquée compilée à 100% avec succès.');
+    } catch (e) {
+      _currentPhase = AIPipelinePhase.error;
+      _errorMessage = e.toString();
+      _chatLogs.add('❌ Erreur fatale : $_errorMessage');
+    } finally {
+      notifyListeners();
+    }
+  }
+
+  void resetSession() {
+    _currentPhase = AIPipelinePhase.idle;
+    _generatedContract = null;
+    _uiDashboardConfig.clear();
+    _errorMessage = null;
+    _chatLogs.clear();
+    notifyListeners();
+  }
+}
+
+===== ./lib/state/committed_state.dart =====
+//seia_ide/lib/state/committed_state.dart
+import 'package:flutter/material.dart';
+import 'package:collection/collection.dart';
+import '../models/diagram_models.dart';
+import '../models/contract.dart';
+import '../data/hardware_catalog.dart';
+
+/// État validé (Committed State - ce qui est validé électriquement)
+class CommittedState extends ChangeNotifier {
+  List<DiagramPart> _committedParts = [];
+  List<DiagramConnection> _committedConnections = [];
+  IoTContract? _committedContract;
+  bool _isLocked = false;
+
+  List<DiagramPart> get committedParts => List.unmodifiable(_committedParts);
+  List<DiagramConnection> get committedConnections =>
+      List.unmodifiable(_committedConnections);
+  IoTContract? get committedContract => _committedContract;
+  bool get isLocked => _isLocked;
+
+  void setLocked(bool locked) {
+    _isLocked = locked;
+    notifyListeners();
+  }
+
+  void commit({
+    required List<DiagramPart> parts,
+    required List<DiagramConnection> connections,
+    IoTContract? contract,
+  }) {
+    _committedParts = List.from(parts);
+    _committedConnections = List.from(connections);
+    _committedContract = contract;
+    notifyListeners();
+  }
+
+  void reset() {
+    _committedParts.clear();
+    _committedConnections.clear();
+    _committedContract = null;
+    _isLocked = false;
+    notifyListeners();
+  }
+
+  /// CORRIGÉ : détection du master assouplie (gère aussi la Topologie A —
+  /// PC maître direct sur un seul MCU, sans Raspberry Pi) ; seuls les
+  /// composants de catégorie MCU sont comptés comme nœuds matériels.
+  IoTContract toIoTContract() {
+    final catalog = HardwareCatalog();
+    final mcuParts = _committedParts.where((p) {
+      final def = catalog.getComponentDef(p.type);
+      return def?.category == 'MCU';
+    }).toList();
+
+    String? masterId;
+    final rpi = mcuParts.firstWhereOrNull((p) => p.type == 'raspberry_pi_4');
+    if (rpi != null) {
+      masterId = rpi.id;
+    } else if (mcuParts.length == 1) {
+      masterId = mcuParts.first.id;
+    }
+
+    final slaveIds = mcuParts
+        .where((p) => p.id != masterId)
+        .map((p) => p.id)
+        .toList();
+
+    return IoTContract(
+      contractVersion: '1.0',
+      topology: Topology(
+        communication: 'I2C/MQTT',
+        masterNode: masterId,
+        slaveNodes: slaveIds,
+      ),
+      hardwareNodes: mcuParts.map((part) {
+        return HardwareNode(
+          nodeId: part.id,
+          mcuType: part.type,
+          role: _getRole(part.id, masterId),
+          pinsUsed: _getPinUsages(part.id, catalog),
+        );
+      }).toList(),
+    );
+  }
+
+  String _getRole(String partId, String? masterId) {
+    if (partId == masterId) return 'I2C Master & MQTT Bridge';
+    return 'I2C Slave';
+  }
+
+  // CORRIGÉ : type réel de broche depuis HardwareCatalog au lieu d'un
+  // 'digital_io' codé en dur pour toutes les broches.
+  List<PinUsage> _getPinUsages(String partId, HardwareCatalog catalog) {
+    final usages = <PinUsage>[];
+    final part = _committedParts.firstWhereOrNull((p) => p.id == partId);
+    if (part == null) return usages;
+
+    for (final conn in _committedConnections) {
+      String? pinName;
+      String? connectedTo;
+
+      if (conn.fromPartId == partId) {
+        pinName = conn.fromPinName;
+        connectedTo = '${conn.toPartId}:${conn.toPinName}';
+      } else if (conn.toPartId == partId) {
+        pinName = conn.toPinName;
+        connectedTo = '${conn.fromPartId}:${conn.fromPinName}';
+      }
+      if (pinName == null || connectedTo == null) continue;
+
+      final pinDef = catalog.getComponentDef(part.type)?.getPinById(pinName);
+
+      usages.add(
+        PinUsage(
+          pin: pinName,
+          type: pinDef?.type ?? 'digital_io',
+          connectedTo: connectedTo,
+        ),
+      );
+    }
+    return usages;
+  }
+}
+
+
+===== ./lib/state/orchestration_state.dart =====
+//seia_ide/lib/state/orchestration_state.dart
+import 'dart:async';
+import 'package:flutter/material.dart';
+import '../models/contract.dart';
+import '../engine/security_checker.dart';
+import '../data/hardware_catalog.dart';
+import 'schematic_state.dart';
+import 'committed_state.dart';
+import 'security_state.dart';
+
+class OrchestrationState extends ChangeNotifier {
+  final SchematicState schematicState;
+  final CommittedState committedState;
+  final SecurityState securityState;
+  Timer? _debounceTimer;
+
+  OrchestrationState({
+    required this.schematicState,
+    required this.committedState,
+    required this.securityState,
+  }) {
+    schematicState.addListener(_onSchematicChanged);
+  }
+
+  void _onSchematicChanged() {
+    if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
+    _debounceTimer = Timer(const Duration(milliseconds: 400), () async {
+      final checker = SecurityChecker(
+        parts: schematicState.parts,
+        connections: schematicState.connections,
+        contract: schematicState.contract,
+        hardwareCatalog: HardwareCatalog(),
+      );
+      final alerts = await checker.check();
+      securityState.updateAlerts(alerts);
+    });
+  }
+
+  Future<bool> submitChanges() async {
+    if (!securityState.canCompile()) {
+      debugPrint('❌ Impossible de valider : alertes critiques en cours');
+      return false;
+    }
+    committedState.commit(
+      parts: schematicState.parts,
+      connections: schematicState.connections,
+      contract: schematicState.contract,
+    );
+    debugPrint('✅ Changements validés');
+    return true;
+  }
+
+  void revertChanges() {
+    schematicState.loadWokwiProject({
+      'parts': committedState.committedParts.map((p) => p.toJson()).toList(),
+      'connections': committedState.committedConnections
+          .map((c) => c.toWokwiFormat())
+          .toList(),
+    });
+  }
+
+  IoTContract exportToIoTContract() => committedState.toIoTContract();
+
+  @override
+  void dispose() {
+    _debounceTimer?.cancel();
+    schematicState.removeListener(_onSchematicChanged);
+    super.dispose();
+  }
+}
+
+
+
+===== ./lib/state/schematic_state.dart =====
+//seia_ide/lib/state/schematic_state.dart
+import 'package:flutter/material.dart';
+import '../models/diagram_models.dart';
+import '../models/contract.dart';
+import '../engine/security_checker.dart';
+import '../data/hardware_catalog.dart';
+import '../engine/routing/routing_engine.dart';
+import '../engine/layout_engine.dart'; // 👈 NOUVEL IMPORT OBLIGATOIRE
+
+class SchematicState extends ChangeNotifier {
+  List<DiagramPart> _parts = [];
+  List<DiagramConnection> _connections = [];
+  List<SecurityAlert> _alerts = [];
+  IoTContract? _contract;
+  final HardwareCatalog _hardwareCatalog = HardwareCatalog();
+
+  // 🧠 LE MOTEUR DE ROUTAGE OFFICIEL
+  late final RoutingEngine routingEngine = RoutingEngine(state: this);
+
+  String _topologyHash = '';
+
+  List<DiagramPart> get parts => List.unmodifiable(_parts);
+  List<DiagramConnection> get connections => List.unmodifiable(_connections);
+  List<SecurityAlert> get alerts => List.unmodifiable(_alerts);
+  IoTContract? get contract => _contract;
+  HardwareCatalog get hardwareCatalog => _hardwareCatalog;
+
+  String? _draggedPartId;
+  String? get draggedPartId => _draggedPartId;
+
+  void setDraggedPart(String? id) {
+    if (_draggedPartId != id) {
+      _draggedPartId = id;
+      notifyListeners();
+    }
+  }
+
+  Future<void> initialize() async {
+    await _hardwareCatalog.initialize();
+    _checkSecurity();
+  }
+
+  void loadWokwiProject(Map<String, dynamic> json) {
+    _parts = (json['parts'] as List)
+        .map((p) => DiagramPart.fromJson(p as Map<String, dynamic>))
+        .toList();
+    _connections = (json['connections'] as List)
+        .map((c) => DiagramConnection.fromJson(c as List<dynamic>))
+        .toList();
+    routingEngine.invalidateGraph();
+    _checkSecurity();
+    notifyListeners();
+  }
+
+  void loadIoTContract(IoTContract contract) {
+    _contract = contract;
+    routingEngine.invalidateGraph();
+    _checkSecurity();
+    notifyListeners();
+  }
+
+  // 🚨 LA NOUVELLE MÉTHODE DE PLACEMENT AUTOMATIQUE
+  void loadFromContract(IoTContract contract) {
+    final layoutEngine = LayoutEngine();
+    final result = layoutEngine.generate(contract);
+
+    _parts = result.parts;
+    _connections = result.connections;
+    _contract = contract;
+
+    routingEngine.invalidateGraph();
+    _checkSecurity();
+    notifyListeners();
+  }
+
+  void updatePartPosition(String id, double newLeft, double newTop) {
+    final index = _parts.indexWhere((p) => p.id == id);
+    if (index != -1) {
+      _parts[index].left = newLeft;
+      _parts[index].top = newTop;
+      routingEngine.invalidateGraph();
+      notifyListeners();
+    }
+  }
+
+  void updatePartRotation(String id, double newRotate) {
+    final index = _parts.indexWhere((p) => p.id == id);
+    if (index != -1) {
+      _parts[index].rotate = newRotate % 360;
+      routingEngine.invalidateGraph();
+      _maybeCheckSecurity();
+      notifyListeners();
+    }
+  }
+
+  void addConnection(DiagramConnection connection) {
+    _connections.add(connection);
+    _maybeCheckSecurity();
+    notifyListeners();
+  }
+
+  void removeConnection(DiagramConnection connection) {
+    _connections.remove(connection);
+    _maybeCheckSecurity();
+    notifyListeners();
+  }
+
+  void addPart(DiagramPart part) {
+    _parts.add(part);
+    routingEngine.invalidateGraph();
+    _maybeCheckSecurity();
+    notifyListeners();
+  }
+
+  void removePart(String id) {
+    final index = _parts.indexWhere((p) => p.id == id);
+    if (index != -1) {
+      _parts.removeAt(index);
+      _connections.removeWhere((c) => c.fromPartId == id || c.toPartId == id);
+      routingEngine.invalidateGraph();
+      _maybeCheckSecurity();
+      notifyListeners();
+    }
+  }
+
+  String _computeTopologyHash() {
+    final sorted = List.of(_connections)
+      ..sort(
+        (
+          a,
+          b,
+        ) => '${a.fromPartId}:${a.fromPinName}-${a.toPartId}:${a.toPinName}'
+            .compareTo(
+              '${b.fromPartId}:${b.fromPinName}-${b.toPartId}:${b.toPinName}',
+            ),
+      );
+    return sorted
+        .map(
+          (c) =>
+              '${c.fromPartId}:${c.fromPinName}|${c.toPartId}:${c.toPinName}',
+        )
+        .join(',');
+  }
+
+  void _maybeCheckSecurity() {
+    final newHash = _computeTopologyHash();
+    if (newHash == _topologyHash) return;
+    _topologyHash = newHash;
+    _checkSecurity();
+  }
+
+  Future<void> _checkSecurity() async {
+    final checker = SecurityChecker(
+      parts: _parts,
+      connections: _connections,
+      contract: _contract,
+      hardwareCatalog: _hardwareCatalog,
+    );
+    _alerts = await checker.check();
+    notifyListeners();
+  }
+
+  bool canCompile() => !_alerts.any((a) => a.severity == 'critical');
+
+  Map<String, dynamic> toWokwiJson() {
+    return {
+      'version': 1,
+      'parts': _parts.map((p) => p.toJson()).toList(),
+      'connections': _connections.map((c) => c.toWokwiFormat()).toList(),
+    };
+  }
+}
+
+
+===== ./lib/state/security_state.dart =====
+//seia_ide/lib/state/security_state.dart
+import 'package:flutter/material.dart';
+import '../models/contract.dart';
+
+/// État de sécurité (comme systemd pour la validation)
+class SecurityState extends ChangeNotifier {
+  List<SecurityAlert> _alerts = [];
+  bool _isValid = true;
+
+  List<SecurityAlert> get alerts => List.unmodifiable(_alerts);
+  bool get isValid => _isValid;
+
+  /// Met à jour les alertes
+  void updateAlerts(List<SecurityAlert> newAlerts) {
+    _alerts = newAlerts;
+    _isValid = !_alerts.any((a) => a.severity == 'critical');
+    notifyListeners();
+  }
+
+  /// Ajoute une alerte
+  void addAlert(SecurityAlert alert) {
+    _alerts.add(alert);
+    _isValid = !_alerts.any((a) => a.severity == 'critical');
+    notifyListeners();
+  }
+
+  /// Supprime une alerte
+  void removeAlert(SecurityAlert alert) {
+    _alerts.remove(alert);
+    _isValid = !_alerts.any((a) => a.severity == 'critical');
+    notifyListeners();
+  }
+
+  /// Vérifie si le schéma est valide pour la compilation
+  bool canCompile() => _isValid;
+
+  /// Récupère les alertes critiques
+  List<SecurityAlert> get criticalAlerts =>
+      _alerts.where((a) => a.severity == 'critical').toList();
+
+  /// Récupère les alertes par code
+  List<SecurityAlert> getAlertsByCode(String code) =>
+      _alerts.where((a) => a.code == code).toList();
+}
+
+
+===== ./lib/utils/svg_parser.dart =====
+//seia_ide/lib/utils/svg_parser.dart
+import 'dart:async';
+import 'package:flutter/foundation.dart';
+import 'package:xml/xml.dart' as xml;
+import 'package:flutter/widgets.dart';
+import 'dart:math';
+import 'package:vector_math/vector_math.dart' as vm;
+import '../models/diagram_models.dart';
+
+class SvgParser {
+  static Future<ComponentPinData> parse(
+    String svgContent,
+    String componentId,
+  ) async {
+    return compute(_parseSvgSync, {
+      'svg': svgContent,
+      'componentId': componentId,
+    });
+  }
+
+  static ComponentPinData _parseSvgSync(Map<String, dynamic> params) {
+    final svgContent = params['svg'] as String;
+    final componentId = params['componentId'] as String;
+    final document = xml.XmlDocument.parse(svgContent);
+    final root = document.rootElement;
+
+    final viewBox =
+        root.getAttribute('viewBox')?.split(RegExp(r'\s+')) ??
+        ['0', '0', '0', '0'];
+    final width = double.tryParse(viewBox.length > 2 ? viewBox[2] : '0') ?? 0;
+    final height = double.tryParse(viewBox.length > 3 ? viewBox[3] : '0') ?? 0;
+    final viewBoxX =
+        double.tryParse(viewBox.isNotEmpty ? viewBox[0] : '0') ?? 0;
+    final viewBoxY =
+        double.tryParse(viewBox.length > 1 ? viewBox[1] : '0') ?? 0;
+
+    final pins = <String, PinPosition>{};
+    _extractPinPositionsRecursive(root, vm.Matrix4.identity(), pins);
+
+    return ComponentPinData(
+      componentId: componentId,
+      size: Size(width, height),
+      viewBoxOrigin: Offset(viewBoxX, viewBoxY),
+      pins: pins,
+    );
+  }
+
+  static void _extractPinPositionsRecursive(
+    xml.XmlElement element,
+    vm.Matrix4 currentTransform,
+    Map<String, PinPosition> pins,
+  ) {
+    final elementTransform = _parseTransform(
+      element.getAttribute('transform') ?? '',
+    );
+    final totalTransform = currentTransform.clone()..multiply(elementTransform);
+
+    final id = element.getAttribute('id');
+    if (id != null &&
+        id.isNotEmpty &&
+        id != 'pcb' &&
+        !id.startsWith('pins_') &&
+        id != 'mounting-holes') {
+      Offset? pinCenter = _getCenterOf(element);
+
+      if (pinCenter == null) {
+        for (final child in element.descendantElements) {
+          if (child.name.local == 'use' || child.name.local == 'circle') {
+            pinCenter = _getCenterOf(child);
+            if (pinCenter != null) break;
+          }
+        }
+        if (pinCenter == null) {
+          for (final child in element.descendantElements) {
+            pinCenter = _getCenterOf(child);
+            if (pinCenter != null) break;
+          }
+        }
+      }
+
+      if (pinCenter != null) {
+        final transformedPoint = _applyMatrix4(pinCenter, totalTransform);
+        pins[id] = PinPosition(
+          id: id,
+          label: element.getAttribute('data-label') ?? id,
+          type: 'unknown',
+          x: transformedPoint.dx,
+          y: transformedPoint.dy,
+        );
+      }
+    }
+
+    for (final child in element.children) {
+      if (child is xml.XmlElement) {
+        _extractPinPositionsRecursive(child, totalTransform, pins);
+      }
+    }
+  }
+
+  static Offset? _getCenterOf(xml.XmlElement element) {
+    final name = element.name.local;
+    if (name == 'circle') {
+      final cx = double.tryParse(element.getAttribute('cx') ?? '0') ?? 0;
+      final cy = double.tryParse(element.getAttribute('cy') ?? '0') ?? 0;
+      return Offset(cx, cy);
+    } else if (name == 'use') {
+      final x = double.tryParse(element.getAttribute('x') ?? '0') ?? 0;
+      final y = double.tryParse(element.getAttribute('y') ?? '0') ?? 0;
+      return Offset(x, y);
+    } else if (name == 'rect') {
+      final x = double.tryParse(element.getAttribute('x') ?? '0') ?? 0;
+      final y = double.tryParse(element.getAttribute('y') ?? '0') ?? 0;
+      final w = double.tryParse(element.getAttribute('width') ?? '0') ?? 0;
+      final h = double.tryParse(element.getAttribute('height') ?? '0') ?? 0;
+      return Offset(x + w / 2, y + h / 2);
+    }
+    return null;
+  }
+
+  // CORRIGÉ : construction Matrix4 colonne-majeur correcte.
+  // SVG matrix(a,b,c,d,e,f) -> x'=ax+cy+e, y'=bx+dy+f
+  // vector_math (colonne-majeur) : col0=[a,b,0,0] col1=[c,d,0,0]
+  //                                 col2=[0,0,1,0] col3=[e,f,0,1]
+  static vm.Matrix4 _parseTransform(String transform) {
+    if (transform.isEmpty) return vm.Matrix4.identity();
+    final matrix = vm.Matrix4.identity();
+    final matches = RegExp(r'([a-zA-Z]+)\s*\(([^)]*)\)').allMatches(transform);
+    for (final match in matches) {
+      final cmd = match.group(1)!;
+      final args = match
+          .group(2)!
+          .split(RegExp(r'\s*,\s*|\s+'))
+          .map((s) => double.tryParse(s) ?? 0.0)
+          .toList();
+      switch (cmd) {
+        case 'matrix':
+          if (args.length == 6) {
+            matrix.multiply(
+              vm.Matrix4(
+                args[0], args[1], 0.0, 0.0, // col0 : a, b
+                args[2], args[3], 0.0, 0.0, // col1 : c, d
+                0.0, 0.0, 1.0, 0.0, // col2
+                args[4], args[5], 0.0, 1.0, // col3 : e (tx), f (ty)
+              ),
+            );
+          }
+          break;
+        case 'translate':
+          if (args.isNotEmpty) {
+            matrix.multiply(
+              vm.Matrix4.translationValues(
+                args[0],
+                args.length > 1 ? args[1] : 0.0,
+                0.0,
+              ),
+            );
+          }
+          break;
+        case 'rotate':
+          if (args.isNotEmpty) matrix.rotateZ(args[0] * (pi / 180));
+          break;
+        case 'scale': // AJOUTÉ : cas manquant
+          if (args.isNotEmpty) {
+            final sx = args[0];
+            final sy = args.length > 1 ? args[1] : sx;
+            matrix.multiply(vm.Matrix4.diagonal3Values(sx, sy, 1.0));
+          }
+          break;
+      }
+    }
+    return matrix;
+  }
+
+  static Offset _applyMatrix4(Offset point, vm.Matrix4 matrix) {
+    final vector = vm.Vector4(point.dx, point.dy, 0, 1);
+    final transformed = matrix * vector;
+    return Offset(transformed.x, transformed.y);
+  }
+}
+
+
+
+===== ./lib/widgets/alert_banner.dart =====
+//seia_ide/lib/widgets/alert_banner.dart
+import 'package:flutter/material.dart';
+import '../models/contract.dart';
+
+/// Bannière d'alertes de sécurité (comme dmesg sous Linux)
+class AlertBanner extends StatelessWidget {
+  final List<SecurityAlert> alerts;
+
+  const AlertBanner({super.key, required this.alerts});
+
+  @override
+  Widget build(BuildContext context) {
+    if (alerts.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final criticalAlerts = alerts
+        .where((a) => a.severity == 'critical')
+        .toList();
+    final hasCritical = criticalAlerts.isNotEmpty;
+
+    return Container(
+      margin: const EdgeInsets.all(8.0),
+      padding: const EdgeInsets.all(12.0),
+      decoration: BoxDecoration(
+        color: hasCritical ? Colors.red[50] : Colors.amber[50],
+        border: Border.all(
+          color: hasCritical ? Colors.red : Colors.amber,
+          width: 2.0,
+        ),
+        borderRadius: BorderRadius.circular(8.0),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black12,
+            blurRadius: 4.0,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            hasCritical
+                ? '⚠️  ${criticalAlerts.length} ERREUR(S) CRITIQUE(S)'
+                : 'ℹ️  ${alerts.length} Avertissement(s)',
+            style: TextStyle(
+              color: hasCritical ? Colors.red[800] : Colors.amber[800],
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...alerts
+              .take(5)
+              .map(
+                (alert) => Padding(
+                  padding: const EdgeInsets.only(bottom: 4.0),
+                  child: Text(
+                    '• [${alert.code}] ${alert.message}',
+                    style: TextStyle(
+                      color: alert.severity == 'critical'
+                          ? Colors.red[700]
+                          : Colors.amber[700],
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ),
+          if (alerts.length > 5)
+            Padding(
+              padding: const EdgeInsets.only(top: 4.0),
+              child: Text(
+                '+ ${alerts.length - 5} autre(s) alerte(s)',
+                style: TextStyle(color: Colors.grey[600], fontSize: 12),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+
+
+===== ./lib/widgets/draggable_part.dart =====
+//seia_ide/lib/widgets/draggable_part.dart
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'dart:math' as math;
+import '../models/diagram_models.dart';
+import '../state/schematic_state.dart';
+import '../data/hardware_catalog.dart';
+
+class DraggablePart extends StatefulWidget {
+  final DiagramPart part;
+  final SchematicState schematicState;
+  final double unitScale;
+
+  const DraggablePart({
+    super.key,
+    required this.part,
+    required this.schematicState,
+    this.unitScale = 6.0,
+  });
+
+  @override
+  State<DraggablePart> createState() => _DraggablePartState();
+}
+
+class _DraggablePartState extends State<DraggablePart> {
+  late Offset _dragStart;
+  late Offset _initialPosition;
+
+  @override
+  Widget build(BuildContext context) {
+    final pinData = ComponentPinDatabase.get(widget.part.type);
+    if (pinData == null) return const SizedBox.shrink();
+
+    final renderWidth = pinData.size.width * widget.unitScale;
+    final renderHeight = pinData.size.height * widget.unitScale;
+
+    return Positioned(
+      left: widget.part.left,
+      top: widget.part.top,
+      child: RepaintBoundary(
+        child: GestureDetector(
+          onPanStart: (details) {
+            _dragStart = details.localPosition;
+            _initialPosition = Offset(widget.part.left, widget.part.top);
+            widget.schematicState.setDraggedPart(widget.part.id);
+          },
+          onPanUpdate: (details) {
+            final newLeft =
+                _initialPosition.dx + details.localPosition.dx - _dragStart.dx;
+            final newTop =
+                _initialPosition.dy + details.localPosition.dy - _dragStart.dy;
+
+            widget.schematicState.updatePartPosition(
+              widget.part.id,
+              newLeft,
+              newTop,
+            );
+          },
+          onPanEnd: (details) {
+            widget.schematicState.setDraggedPart(null);
+          },
+          onDoubleTap: () {
+            widget.schematicState.updatePartRotation(
+              widget.part.id,
+              (widget.part.rotate + 90) % 360,
+            );
+          },
+          child: Transform.rotate(
+            angle: widget.part.rotate * (math.pi / 180),
+            child: SizedBox(
+              width: renderWidth,
+              height: renderHeight,
+              child: _buildSvg(widget.part.type),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // CORRIGÉ : plus de table SVG locale, source unique via HardwareCatalog.
+  Widget _buildSvg(String type) {
+    final svgPath = HardwareCatalog().getSvgAssetPath(type);
+    return SvgPicture.asset(
+      svgPath,
+      fit: BoxFit.fill,
+      placeholderBuilder: (_) => Container(color: Colors.grey[200]),
+    );
+  }
+}
+
+
+
+===== ./lib/widgets/schematic_workspace.dart =====
+//seia_ide/lib/widgets/schematic_workspace.dart
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'draggable_part.dart';
+import 'wire_layer.dart';
+import 'alert_banner.dart';
+import '../state/schematic_state.dart';
+import '../state/security_state.dart';
+import '../state/orchestration_state.dart';
+import '../state/ai_state.dart';
+
+class SchematicWorkspace extends StatelessWidget {
+  const SchematicWorkspace({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        // 🧠 LE CERVEAU : Panneau latéral de discussion avec l'IA
+        const SizedBox(width: 350, child: _AIChatPanel()),
+        const VerticalDivider(width: 1, thickness: 1, color: Colors.grey),
+        // 🦾 LE CORPS : Ton espace de travail interactif existant
+        const Expanded(child: _MainBoard()),
+      ],
+    );
+  }
+}
+
+/// L'interface de discussion avec les agents IA
+class _AIChatPanel extends StatefulWidget {
+  const _AIChatPanel();
+
+  @override
+  State<_AIChatPanel> createState() => _AIChatPanelState();
+}
+
+class _AIChatPanelState extends State<_AIChatPanel> {
+  final TextEditingController _controller = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
+
+  void _sendMessage() {
+    final text = _controller.text.trim();
+    if (text.isEmpty) return;
+
+    _controller.clear();
+    FocusScope.of(context).unfocus();
+
+    context.read<AIState>().generateProject(text);
+  }
+
+  void _scrollToBottom() {
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        _scrollController.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final aiState = context.watch<AIState>();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
+
+    final isProcessing =
+        aiState.currentPhase != AIPipelinePhase.idle &&
+        aiState.currentPhase != AIPipelinePhase.completed &&
+        aiState.currentPhase != AIPipelinePhase.error;
+
+    return Container(
+      color: const Color.fromARGB(255, 3, 3, 3),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            color: Colors.blue[800],
+            width: double.infinity,
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'SEIA Copilot',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  'Llama 3.1 - Méta-Système',
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+
+          if (isProcessing) const LinearProgressIndicator(),
+
+          Expanded(
+            child: ListView.builder(
+              controller: _scrollController,
+              padding: const EdgeInsets.all(12),
+              itemCount: aiState.chatLogs.length,
+              itemBuilder: (context, index) {
+                final log = aiState.chatLogs[index];
+                final isUser = log.startsWith('👤');
+                final isError = log.startsWith('❌');
+
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: isUser
+                        ? const Color.fromARGB(255, 1, 23, 39)
+                        : (isError ? Colors.red[50] : Colors.grey[100]),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: isUser
+                          ? Colors.blue[200]!
+                          : (isError ? Colors.red[200]! : Colors.grey[300]!),
+                    ),
+                  ),
+                  child: Text(
+                    log,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isUser
+                          ? Colors.blue[900]
+                          : (isError ? Colors.red[900] : Colors.black87),
+                      fontFamily: isUser ? null : 'Courier',
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+
+          if (aiState.currentPhase == AIPipelinePhase.completed)
+            Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: ElevatedButton.icon(
+                // 🚨 CORRIGÉ : On lie enfin l'IA au Moteur Graphique !
+                onPressed: () {
+                  if (aiState.generatedContract != null) {
+                    context.read<SchematicState>().loadFromContract(
+                      aiState.generatedContract!,
+                    );
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          '✅ Architecture générée et placée sur la grille !',
+                        ),
+                        backgroundColor: Colors.green,
+                      ),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.auto_awesome),
+                label: const Text('Générer le Schéma'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.green,
+                  foregroundColor: const Color.fromARGB(255, 32, 32, 32),
+                  minimumSize: const Size.fromWidth(double.infinity),
+                ),
+              ),
+            ),
+
+          Padding(
+            padding: const EdgeInsets.all(12.0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _controller,
+                    enabled: !isProcessing,
+                    decoration: InputDecoration(
+                      hintText: 'Ex: Je veux un ESP32 avec un DHT22...',
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                    ),
+                    onSubmitted: (_) => _sendMessage(),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  onPressed: isProcessing ? null : _sendMessage,
+                  icon: const Icon(Icons.send),
+                  color: Colors.blue[800],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 🦾 TON ANCIEN CODE INTACT (Renommé _MainBoard)
+class _MainBoard extends StatelessWidget {
+  const _MainBoard();
+
+  @override
+  Widget build(BuildContext context) {
+    final schematicState = Provider.of<SchematicState>(context);
+    final securityState = Provider.of<SecurityState>(context);
+    final orchestrationState = Provider.of<OrchestrationState>(context);
+
+    return Column(
+      children: [
+        AlertBanner(alerts: securityState.alerts),
+        _ToolBar(
+          canCompile: securityState.canCompile(),
+          onSubmit: () {
+            () async {
+              final success = await orchestrationState.submitChanges();
+              if (context.mounted) {
+                if (!success) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        '❌ Validation impossible : résolvez les alertes critiques.',
+                      ),
+                      backgroundColor: Colors.red,
+                      duration: Duration(seconds: 3),
+                    ),
+                  );
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('✅ Schéma Validé !'),
+                      backgroundColor: Colors.green,
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
+                }
+              }
+            }();
+          },
+          onRevert: orchestrationState.revertChanges,
+          onExport: () {
+            final contract = orchestrationState.exportToIoTContract();
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    '✅ Contrat exporté (v${contract.contractVersion}, '
+                    '${contract.hardwareNodes.length} nœud(s)).',
+                  ),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+            }
+          },
+        ),
+        Expanded(
+          child: InteractiveViewer(
+            minScale: 0.1,
+            maxScale: 5.0,
+            constrained: false,
+            child: SizedBox(
+              width: 3000,
+              height: 3000,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: RepaintBoundary(
+                      child: CustomPaint(painter: _GridPainter()),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: RepaintBoundary(
+                      child: WireLayer(schematicState: schematicState),
+                    ),
+                  ),
+                  ...schematicState.parts.map(
+                    (part) => DraggablePart(
+                      key: ValueKey(part.id),
+                      part: part,
+                      schematicState: schematicState,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ToolBar extends StatelessWidget {
+  final bool canCompile;
+  final VoidCallback onSubmit;
+  final VoidCallback onRevert;
+  final VoidCallback onExport;
+
+  const _ToolBar({
+    required this.canCompile,
+    required this.onSubmit,
+    required this.onRevert,
+    required this.onExport,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: const Color.fromARGB(255, 24, 23, 23),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          IconButton(
+            icon: const Icon(Icons.check),
+            onPressed: onSubmit,
+            color: canCompile ? Colors.green : Colors.grey,
+          ),
+          IconButton(icon: const Icon(Icons.undo), onPressed: onRevert),
+          IconButton(icon: const Icon(Icons.save), onPressed: onExport),
+        ],
+      ),
+    );
+  }
+}
+
+class _GridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color.fromARGB(255, 14, 13, 13)
+      ..strokeWidth = 1.0;
+    for (double y = 0; y < size.height; y += 20) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+    for (double x = 0; x < size.width; x += 20) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+
+===== ./lib/widgets/wire_layer.dart =====
+// ============================================================
+// FILE: lib/widgets/wire_layer.dart
+//
+// BUGS FIXED (this version):
+//
+// 1. [v3] shouldRepaint() — self-comparison bug (already fixed in v4a):
+//    Both old/new painters share the same SchematicState reference;
+//    DiagramPart positions are mutated in-place → a.left != b.left was
+//    always false → wires frozen after drag.
+//    Fix: super(repaint: schematicState) — canonical Flutter pattern.
+//
+// 2. [v3/v4a] Wire routing passes through component bodies:
+//    The old _calculateOrthogonalPath() knew nothing about component
+//    bounding boxes. A wire from a button pin straight down to an Arduino
+//    pin would cut right through the Arduino body.
+//    The Wokwi routing hints ("v-16", "h0" …) are relative offsets in
+//    Wokwi's own coordinate system — they do NOT map correctly in our
+//    renderer (especially when parts are rotated), and they also ignore
+//    obstacle avoidance.
+//    Fix: new _computeRoutedPath() — obstacle-aware orthogonal router that
+//    treats every part's bounding box (except the wire's own endpoints) as
+//    a solid wall. Tries 5 strategies in order until it finds a clear path.
+//
+// 3. [v3/v4a] Wire endpoint dots didn't always land on the visual pin:
+//    Because wires were previously routed along incorrect Wokwi hint
+//    coordinates, the drawn path didn't start/end at the actual pin
+//    position computed by the SVG parser. Now that routing starts exactly
+//    from _getPinAbsolutePositions(), the dots land precisely on pins.
+// ============================================================
+
+import 'package:flutter/material.dart';
+import 'package:collection/collection.dart';
+import 'dart:math' as math;
+import '../models/diagram_models.dart';
+import '../state/schematic_state.dart';
+
+class WireLayer extends StatelessWidget {
+  final SchematicState schematicState;
+  final double unitScale;
+
+  const WireLayer({
+    super.key,
+    required this.schematicState,
+    this.unitScale = 6.0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _WirePainter(
+        schematicState: schematicState,
+        unitScale: unitScale,
+      ),
+      size: Size.infinite,
+    );
+  }
+}
+
+class _WirePainter extends CustomPainter {
+  final SchematicState schematicState;
+  final double unitScale;
+
+  _WirePainter({required this.schematicState, required this.unitScale})
+    : super(repaint: schematicState);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final wirePaint = Paint()
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+
+    final draggedId = schematicState.draggedPartId;
+
+    for (var i = 0; i < schematicState.connections.length; i++) {
+      final conn = schematicState.connections[i];
+      final pts = _getPinAbsolutePositions(conn);
+      if (pts == null) continue;
+
+      final isDragging =
+          conn.fromPartId == draggedId || conn.toPartId == draggedId;
+      wirePaint.color = _parseColor(
+        conn.color,
+      ).withValues(alpha: isDragging ? 0.4 : 1.0);
+
+      List<Offset> pathPoints;
+
+      if (isDragging) {
+        // En mouvement : ligne droite pour zéro lag CPU
+        pathPoints = [pts.start, pts.end];
+      } else if (conn.routing != null && conn.routing!.isNotEmpty) {
+        // Si Wokwi donne des instructions exactes, on s'y plie pour la beauté
+        pathPoints = _parseWokwiRouting(pts.start, pts.end, conn.routing!);
+      } else {
+        // 🧠 LE NOUVEAU CERVEAU DE ROUTAGE ENTRE EN JEU ICI !
+        pathPoints = schematicState.routingEngine.calculatePath(
+          start: pts.start,
+          end: pts.end,
+          laneIndex: i,
+        );
+      }
+
+      final path = Path()..moveTo(pathPoints.first.dx, pathPoints.first.dy);
+      for (var j = 1; j < pathPoints.length; j++) {
+        path.lineTo(pathPoints[j].dx, pathPoints[j].dy);
+      }
+      canvas.drawPath(path, wirePaint);
+
+      final dotPaint = Paint()
+        ..color = wirePaint.color
+        ..style = PaintingStyle.fill;
+      canvas.drawCircle(pts.start, 3.5, dotPaint);
+      canvas.drawCircle(pts.end, 3.5, dotPaint);
+
+      _drawPinLabel(canvas, pts.start, conn.fromPinName, wirePaint.color);
+      _drawPinLabel(canvas, pts.end, conn.toPinName, wirePaint.color);
+    }
+  }
+
+  List<Offset> _parseWokwiRouting(
+    Offset start,
+    Offset end,
+    List<String> routing,
+  ) {
+    List<Offset> path = [start];
+    Offset current = start;
+
+    for (int i = 0; i < routing.length; i++) {
+      String step = routing[i];
+      if (step == '*') {
+        if (i + 1 < routing.length) {
+          String nextStep = routing[i + 1];
+          if (nextStep.startsWith('h'))
+            current = Offset(current.dx, end.dy);
+          else if (nextStep.startsWith('v'))
+            current = Offset(end.dx, current.dy);
+        } else {
+          current = Offset(end.dx, current.dy);
+          path.add(current);
+          current = end;
+        }
+        path.add(current);
+      } else if (step.startsWith('v')) {
+        current = Offset(
+          current.dx,
+          current.dy + ((double.tryParse(step.substring(1)) ?? 0) * unitScale),
+        );
+        path.add(current);
+      } else if (step.startsWith('h')) {
+        current = Offset(
+          current.dx + ((double.tryParse(step.substring(1)) ?? 0) * unitScale),
+          current.dy,
+        );
+        path.add(current);
+      }
+    }
+
+    if ((current.dx - end.dx).abs() > 1.0 &&
+        (current.dy - end.dy).abs() > 1.0) {
+      path.add(Offset(end.dx, current.dy));
+    }
+
+    path.add(end);
+    return path;
+  }
+
+  _ConnectionPoints? _getPinAbsolutePositions(DiagramConnection conn) {
+    final fromPart = schematicState.parts.firstWhereOrNull(
+      (p) => p.id == conn.fromPartId,
+    );
+    final toPart = schematicState.parts.firstWhereOrNull(
+      (p) => p.id == conn.toPartId,
+    );
+    if (fromPart == null || toPart == null) return null;
+
+    final fromPinData = ComponentPinDatabase.get(fromPart.type);
+    final toPinData = ComponentPinDatabase.get(toPart.type);
+    if (fromPinData == null || toPinData == null) return null;
+
+    final fromPin = fromPinData.pins[conn.fromPinName];
+    final toPin = toPinData.pins[conn.toPinName];
+    if (fromPin == null || toPin == null) return null;
+
+    Offset svgToScreen(DiagramPart part, ComponentPinData pd, PinPosition pin) {
+      return Offset(
+        part.left + (pin.x - pd.viewBoxOrigin.dx) * unitScale,
+        part.top + (pin.y - pd.viewBoxOrigin.dy) * unitScale,
+      );
+    }
+
+    final fromPoint = svgToScreen(fromPart, fromPinData, fromPin);
+    final toPoint = svgToScreen(toPart, toPinData, toPin);
+
+    final fromCenter = Offset(
+      fromPart.left + fromPinData.size.width * unitScale / 2,
+      fromPart.top + fromPinData.size.height * unitScale / 2,
+    );
+    final toCenter = Offset(
+      toPart.left + toPinData.size.width * unitScale / 2,
+      toPart.top + toPinData.size.height * unitScale / 2,
+    );
+
+    return _ConnectionPoints(
+      start: _rotatePoint(fromPoint, fromCenter, fromPart.rotate),
+      end: _rotatePoint(toPoint, toCenter, toPart.rotate),
+    );
+  }
+
+  Offset _rotatePoint(Offset point, Offset center, double degrees) {
+    if (degrees == 0.0) return point;
+    final rad = degrees * (math.pi / 180);
+    final c = math.cos(rad);
+    final s = math.sin(rad);
+    final dx = point.dx - center.dx;
+    final dy = point.dy - center.dy;
+    return Offset(center.dx + dx * c - dy * s, center.dy + dx * s + dy * c);
+  }
+
+  void _drawPinLabel(Canvas canvas, Offset position, String text, Color color) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: 10.0,
+          fontWeight: FontWeight.bold,
+          backgroundColor: color.withValues(alpha: 0.8),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, position + const Offset(6, -12));
+  }
+
+  Color _parseColor(String color) {
+    switch (color.toLowerCase()) {
+      case 'black':
+        return Colors.black;
+      case 'red':
+        return Colors.red;
+      case 'green':
+        return Colors.green;
+      case 'blue':
+        return Colors.blue;
+      case 'gold':
+        return const Color(0xFFFFD700);
+      case 'orange':
+        return Colors.orange;
+      case 'yellow':
+        return Colors.yellow;
+      case 'cyan':
+        return Colors.cyan;
+      case 'purple':
+        return Colors.purple;
+      default:
+        return Colors.blue;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WirePainter oldDelegate) =>
+      oldDelegate.schematicState != schematicState ||
+      oldDelegate.unitScale != unitScale;
+}
+
+class _ConnectionPoints {
+  final Offset start;
+  final Offset end;
+  const _ConnectionPoints({required this.start, required this.end});
+}
+
+
+===== ./test/widget_test.dart =====
+// This is a basic Flutter widget test.
+//
+// To perform an interaction with a widget in your test, use the WidgetTester
+// utility in the flutter_test package. For example, you can send tap and scroll
+// gestures. You can also use WidgetTester to find child widgets in the widget
+// tree, read text, and verify that the values of widget properties are correct.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:seia_ide/main.dart';
+
+void main() {
+  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
+    // Build our app and trigger a frame.
+    await tester.pumpWidget(const SEIAApp());
+
+    // Verify that our counter starts at 0.
+    expect(find.text('0'), findsOneWidget);
+    expect(find.text('1'), findsNothing);
+
+    // Tap the '+' icon and trigger a frame.
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+
+    // Verify that our counter has incremented.
+    expect(find.text('0'), findsNothing);
+    expect(find.text('1'), findsOneWidget);
+  });
+}
+
+

@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" 
+     viewBox="-10 -10 20 45" 
+     width="100%" 
+     height="100%"
+     id="wokwi-dht22">
+  
+  <defs>
+    <linearGradient id="body-plastic" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="80%" stop-color="#f0f0f0"/>
+      <stop offset="100%" stop-color="#e0e0e0"/>
+    </linearGradient>
+    <linearGradient id="slot-depth" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#333"/>
+      <stop offset="100%" stop-color="#666"/>
+    </linearGradient>
+    <linearGradient id="pin-metal" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#999"/>
+      <stop offset="50%" stop-color="#ddd"/>
+      <stop offset="100%" stop-color="#777"/>
+    </linearGradient>
+  </defs>
+
+  <g id="VCC">
+    <rect x="-3.25" y="19" width="0.5" height="9.5" fill="url(#pin-metal)" rx="0.1"/>
+  </g>
+  <g id="SDA">
+    <rect x="-1.25" y="19" width="0.5" height="9.5" fill="url(#pin-metal)" rx="0.1"/>
+  </g>
+  <g id="NC">
+    <rect x="0.75" y="19" width="0.5" height="9.5" fill="url(#pin-metal)" rx="0.1"/>
+  </g>
+  <g id="GND">
+    <rect x="2.75" y="19" width="0.5" height="9.5" fill="url(#pin-metal)" rx="0.1"/>
+  </g>
+
+  <g id="sensor-housing">
+    <rect x="-7.55" y="0" width="15.1" height="20" fill="url(#body-plastic)" stroke="#cccccc" stroke-width="0.3" rx="0.5"/>
+    <path d="M -7.55,0 L 7.55,0 L 4.5,-5.1 L -4.5,-5.1 Z" fill="url(#body-plastic)" stroke="#cccccc" stroke-width="0.3"/>
+    <circle cx="0" cy="-2.5" r="1.5" fill="none" stroke="#bbbbbb" stroke-width="0.3"/>
+  </g>
+
+  <g id="sensor-grid">
+    <rect x="-5.5" y="2" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-5.5" y="4" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-5.5" y="6" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-5.5" y="8" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-5.5" y="10" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-5.5" y="12" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-3" y="2" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-3" y="4" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-3" y="6" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-3" y="8" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-3" y="10" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-3" y="12" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-0.5" y="2" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-0.5" y="4" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-0.5" y="6" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-0.5" y="8" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-0.5" y="10" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="-0.5" y="12" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="2" y="2" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="2" y="4" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="2" y="6" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="2" y="8" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="2" y="10" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="2" y="12" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="4.5" y="2" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="4.5" y="4" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="4.5" y="6" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="4.5" y="8" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="4.5" y="10" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+    <rect x="4.5" y="12" width="1.5" height="1" fill="url(#slot-depth)" rx="0.3"/>
+  </g>
+
+  <g id="silkscreen">
+    <text x="0" y="16" font-family="monospace" font-size="1.2" fill="#aaaaaa" font-weight="bold" text-anchor="middle">AOSONG AM2302</text>
+    <text x="0" y="18" font-family="monospace" font-size="1" fill="#bbbbbb" text-anchor="middle">SN:140904230</text>
+  </g>
+</svg>

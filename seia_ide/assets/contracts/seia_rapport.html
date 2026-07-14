@@ -1,0 +1,1547 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Analyse SEIA IDE — Rapport Complet</title>
+<style>
+:root{
+  --bg:#f8f7f4;--surface:#ffffff;--surface2:#f0efe9;
+  --border:#e2e0d8;--border2:#cac8be;
+  --text:#1a1a18;--text2:#52514b;--text3:#8a8880;
+  --blue:#185fa5;--blue-bg:#e6f1fb;--blue-border:#b5d4f4;
+  --green:#3b6d11;--green-bg:#eaf3de;--green-border:#c0dd97;
+  --amber:#854f0b;--amber-bg:#faeeda;--amber-border:#fac775;
+  --red:#a32d2d;--red-bg:#fcebeb;--red-border:#f7c1c1;
+  --purple:#3c3489;--purple-bg:#eeedfe;--purple-border:#cecbf6;
+  --teal:#0f6e56;--teal-bg:#e1f5ee;--teal-border:#9fe1cb;
+  --coral:#993c1d;--coral-bg:#faece7;--coral-border:#f5c4b3;
+  --mono:'Courier New',monospace;
+  --radius:8px;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#1a1a18;--surface:#242420;--surface2:#2e2e2a;
+    --border:#3a3a34;--border2:#52514b;
+    --text:#e8e6df;--text2:#b0aea6;--text3:#7a7870;
+    --blue:#85b7eb;--blue-bg:#042c53;--blue-border:#185fa5;
+    --green:#97c459;--green-bg:#173404;--green-border:#3b6d11;
+    --amber:#ef9f27;--amber-bg:#412402;--amber-border:#854f0b;
+    --red:#f09595;--red-bg:#501313;--red-border:#a32d2d;
+    --purple:#afa9ec;--purple-bg:#26215c;--purple-border:#3c3489;
+    --teal:#5dcaa5;--teal-bg:#04342c;--teal-border:#0f6e56;
+    --coral:#f0997b;--coral-bg:#4a1b0c;--coral-border:#993c1d;
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Anthropic Sans',system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.7}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+
+/* LAYOUT */
+.page{max-width:920px;margin:0 auto;padding:2rem 1.5rem 4rem}
+.section{margin-bottom:3rem}
+
+/* TYPOGRAPHY */
+h1{font-size:26px;font-weight:500;line-height:1.3;margin-bottom:.4rem}
+h2{font-size:20px;font-weight:500;margin-bottom:1rem;padding-top:2rem;border-top:0.5px solid var(--border)}
+h3{font-size:16px;font-weight:500;margin-bottom:.6rem}
+h4{font-size:14px;font-weight:500;color:var(--text2);margin-bottom:.4rem}
+p{margin-bottom:.8rem;color:var(--text2)}
+ul{padding-left:1.4rem;margin-bottom:.8rem}
+li{margin-bottom:.3rem;color:var(--text2)}
+
+/* NAV */
+.nav-bar{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius);padding:.75rem 1rem;margin-bottom:2rem}
+.nav-bar p{font-size:13px;color:var(--text3);margin:0 0 .4rem}
+.nav-links{display:flex;flex-wrap:wrap;gap:.4rem}
+.nav-links a{font-size:12px;color:var(--text2);background:var(--surface2);border:0.5px solid var(--border);border-radius:4px;padding:3px 8px}
+
+/* METRIC CARDS */
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:1.5rem}
+.metric{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius);padding:14px 16px}
+.metric-label{font-size:12px;color:var(--text3);margin-bottom:4px}
+.metric-value{font-size:22px;font-weight:500;color:var(--text)}
+.metric-sub{font-size:11px;color:var(--text3);margin-top:2px}
+
+/* PROGRESS BAR */
+.progress-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.progress-label{font-size:13px;color:var(--text2);min-width:200px;max-width:200px}
+.progress-track{flex:1;height:7px;background:var(--surface2);border-radius:4px;overflow:hidden}
+.progress-fill{height:100%;border-radius:4px;transition:width .3s}
+.pct-label{font-size:12px;color:var(--text3);min-width:36px;text-align:right}
+.fill-green{background:var(--green)}
+.fill-amber{background:#ef9f27}
+.fill-red{background:#e24b4a}
+
+/* FILE CARD */
+.file-card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius);margin-bottom:1.2rem;overflow:hidden}
+.file-header{display:flex;align-items:center;gap:10px;padding:12px 16px;background:var(--surface2);border-bottom:0.5px solid var(--border)}
+.file-path{font-family:var(--mono);font-size:12px;color:var(--blue);font-weight:500}
+.file-body{padding:16px}
+.file-meta{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+
+/* BADGES */
+.badge{display:inline-block;font-size:11px;font-weight:500;padding:2px 8px;border-radius:4px;border:0.5px solid}
+.b-blue{background:var(--blue-bg);color:var(--blue);border-color:var(--blue-border)}
+.b-green{background:var(--green-bg);color:var(--green);border-color:var(--green-border)}
+.b-amber{background:var(--amber-bg);color:var(--amber);border-color:var(--amber-border)}
+.b-red{background:var(--red-bg);color:var(--red);border-color:var(--red-border)}
+.b-purple{background:var(--purple-bg);color:var(--purple);border-color:var(--purple-border)}
+.b-teal{background:var(--teal-bg);color:var(--teal);border-color:var(--teal-border)}
+.b-gray{background:var(--surface2);color:var(--text2);border-color:var(--border)}
+
+/* FINDING ROWS */
+.findings{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.finding{display:flex;gap:8px;align-items:flex-start;padding:7px 10px;border-radius:5px;border-left:3px solid}
+.finding.ok{border-color:var(--green);background:var(--green-bg)}
+.finding.warn{border-color:#ef9f27;background:var(--amber-bg)}
+.finding.crit{border-color:var(--red);background:var(--red-bg)}
+.finding.info{border-color:var(--blue);background:var(--blue-bg)}
+.finding-icon{font-size:13px;margin-top:2px;flex-shrink:0}
+.finding-text{font-size:13px;color:var(--text2)}
+.finding-text strong{color:var(--text);font-weight:500}
+
+/* CODE BLOCKS */
+pre{background:var(--surface2);border:0.5px solid var(--border);border-radius:6px;padding:14px 16px;overflow-x:auto;font-family:var(--mono);font-size:12px;line-height:1.6;color:var(--text);margin:10px 0}
+code{font-family:var(--mono);font-size:12px;background:var(--surface2);border:0.5px solid var(--border);border-radius:3px;padding:1px 5px;color:var(--text)}
+.code-label{font-size:11px;color:var(--text3);font-family:var(--mono);margin-bottom:4px;display:block}
+
+/* ALGO CARD */
+.algo-card{background:var(--surface);border:0.5px solid var(--border);border-radius:var(--radius);margin-bottom:1.5rem;overflow:hidden}
+.algo-header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:0.5px solid var(--border)}
+.algo-num{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:500;flex-shrink:0}
+.algo-title{font-size:14px;font-weight:500}
+.algo-body{padding:16px}
+
+/* GAP TABLE */
+.gap-table{width:100%;border-collapse:collapse;font-size:13px}
+.gap-table th{text-align:left;padding:8px 10px;background:var(--surface2);border-bottom:1px solid var(--border);font-weight:500;color:var(--text2);font-size:12px}
+.gap-table td{padding:7px 10px;border-bottom:0.5px solid var(--border);color:var(--text2);vertical-align:top}
+.gap-table tr:hover td{background:var(--surface2)}
+.gap-table td:first-child{color:var(--text);font-weight:500}
+
+/* STATUS PILLS */
+.status{display:inline-block;font-size:11px;font-weight:500;padding:2px 8px;border-radius:999px}
+.s-done{background:var(--green-bg);color:var(--green)}
+.s-partial{background:var(--amber-bg);color:var(--amber)}
+.s-missing{background:var(--red-bg);color:var(--red)}
+
+/* INFO BOX */
+.info-box{background:var(--blue-bg);border:0.5px solid var(--blue-border);border-radius:var(--radius);padding:14px 16px;margin:1rem 0}
+.info-box h4{color:var(--blue);margin-bottom:6px}
+.info-box p,.info-box li{color:var(--blue)}
+
+.warn-box{background:var(--amber-bg);border:0.5px solid var(--amber-border);border-radius:var(--radius);padding:14px 16px;margin:1rem 0}
+.warn-box h4{color:var(--amber);margin-bottom:6px}
+.warn-box p,.warn-box li{color:var(--amber)}
+
+.crit-box{background:var(--red-bg);border:0.5px solid var(--red-border);border-radius:var(--radius);padding:14px 16px;margin:1rem 0}
+.crit-box h4{color:var(--red);margin-bottom:6px}
+.crit-box p,.crit-box li{color:var(--red)}
+
+/* ROADMAP */
+.roadmap{display:flex;flex-direction:column;gap:0}
+.rmap-item{display:flex;gap:0}
+.rmap-left{display:flex;flex-direction:column;align-items:center;width:40px;flex-shrink:0}
+.rmap-circle{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:500;flex-shrink:0;margin-top:2px}
+.rmap-line{width:2px;flex:1;min-height:20px;background:var(--border);margin-top:4px}
+.rmap-content{padding:0 0 24px 12px}
+.rmap-title{font-size:14px;font-weight:500;margin-bottom:4px}
+.rmap-body{font-size:13px;color:var(--text2)}
+
+.divider{border:none;border-top:0.5px solid var(--border);margin:2rem 0}
+</style>
+</head>
+<body>
+<div class="page">
+
+<div style="padding:1.5rem 0 1.2rem">
+  <div style="display:flex;gap:8px;align-items:center;margin-bottom:.5rem;flex-wrap:wrap">
+    <span class="badge b-purple">ANALYSE TECHNIQUE COMPLÈTE</span>
+    <span class="badge b-gray">Version 3 du CDC — 21 juin 2026</span>
+    <span class="badge b-gray">16 fichiers analysés</span>
+  </div>
+  <h1>SEIA IDE — Rapport d'analyse détaillée</h1>
+  <p style="color:var(--text2);font-size:15px">Rapport d'ingénierie comparant le code source actuel au cahier des charges (CDC v3). Chaque fichier est analysé individuellement, suivi d'une analyse globale, d'un tableau de conformité et de propositions d'algorithmes précis pour les ingénieurs juniors.</p>
+</div>
+
+<div class="nav-bar">
+  <p>Navigation rapide</p>
+  <div class="nav-links">
+    <a href="#resume">Résumé exécutif</a>
+    <a href="#verdict">Verdict global</a>
+    <a href="#f1">catalog.json</a>
+    <a href="#f2">security_checker</a>
+    <a href="#f3">contract.dart</a>
+    <a href="#f4">diagram_models</a>
+    <a href="#f5">hardware_catalog</a>
+    <a href="#f6">committed_state</a>
+    <a href="#f7">orchestration</a>
+    <a href="#f8">schematic_state</a>
+    <a href="#f9">security_state</a>
+    <a href="#f10">svg_parser</a>
+    <a href="#f11">alert_banner</a>
+    <a href="#f12">draggable_part</a>
+    <a href="#f13">workspace</a>
+    <a href="#f14">wire_layer</a>
+    <a href="#f15">main.dart</a>
+    <a href="#f16">pubspec.yaml</a>
+    <a href="#gap">Tableau de conformité</a>
+    <a href="#algos">Algorithmes</a>
+    <a href="#roadmap">Feuille de route</a>
+  </div>
+</div>
+
+<div class="section" id="resume">
+<h2>Résumé exécutif</h2>
+
+<div class="metrics">
+  <div class="metric">
+    <div class="metric-label">Conformité globale CDC</div>
+    <div class="metric-value" style="color:var(--amber)">25%</div>
+    <div class="metric-sub">estimée sur 16 modules</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Module IA (cœur CDC)</div>
+    <div class="metric-value" style="color:var(--red)">0%</div>
+    <div class="metric-sub">absent du code</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Éditeur schématique</div>
+    <div class="metric-value" style="color:var(--amber)">55%</div>
+    <div class="metric-sub">Section 6.3 CDC</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Moteur de sécurité</div>
+    <div class="metric-value" style="color:var(--amber)">68%</div>
+    <div class="metric-sub">Section 6.2 CDC</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Modèles de données</div>
+    <div class="metric-value" style="color:var(--amber)">72%</div>
+    <div class="metric-sub">Section 5.3 CDC</div>
+  </div>
+  <div class="metric">
+    <div class="metric-label">Composants catalogués</div>
+    <div class="metric-value" style="color:var(--green)">13/13+</div>
+    <div class="metric-sub">Section 3 CDC</div>
+  </div>
+</div>
+
+<div class="crit-box">
+  <h4>Verdict central</h4>
+  <p>Le code actuel est un <strong>éditeur de schémas électroniques avec validation de sécurité et catalogue matériel complet</strong>. Le CDC décrit un <strong>IDE piloté par IA avec génération de code, compilation, déploiement SSH, supervision MQTT et Machine Learning</strong>. Ces deux systèmes se recoupent sur le socle visuel et matériel, constituant une fondation solide. Le module IA — cœur architectural du CDC — est cependant encore à implémenter.</p>
+</div>
+
+<div class="info-box">
+  <h4>Bonne nouvelle : la base est robuste et le catalogue complet</h4>
+  <p>L'architecture Flutter (Provider pattern, séparation état intent/committed, moteur NET asynchrone) est bien conçue. Les 13+ composants exigés par le CDC (MCU et Capteurs avancés) sont bien intégrés en assets. L'application est prête à accueillir les modules IA et SSH sans refactorisation majeure.</p>
+</div>
+
+<h3 style="margin-top:1.2rem">Couverture CDC par module</h3>
+<div class="progress-row"><span class="progress-label">Fiches composants / catalogue (§6.1)</span><div class="progress-track"><div class="progress-fill fill-green" style="width:100%"></div></div><span class="pct-label">100%</span></div>
+<div class="progress-row"><span class="progress-label">Modèles contrat JSON (§5.3)</span><div class="progress-track"><div class="progress-fill fill-amber" style="width:72%"></div></div><span class="pct-label">72%</span></div>
+<div class="progress-row"><span class="progress-label">Moteur de règles sécurité (§6.2)</span><div class="progress-track"><div class="progress-fill fill-amber" style="width:68%"></div></div><span class="pct-label">68%</span></div>
+<div class="progress-row"><span class="progress-label">Éditeur schématique 2D (§6.3)</span><div class="progress-track"><div class="progress-fill fill-amber" style="width:55%"></div></div><span class="pct-label">55%</span></div>
+<div class="progress-row"><span class="progress-label">Module IA / agents (§5.1 §5.2)</span><div class="progress-track"><div class="progress-fill fill-red" style="width:0%"></div></div><span class="pct-label">0%</span></div>
+<div class="progress-row"><span class="progress-label">Génération de code C++/Python (§5.2)</span><div class="progress-track"><div class="progress-fill fill-red" style="width:0%"></div></div><span class="pct-label">0%</span></div>
+<div class="progress-row"><span class="progress-label">Compilation + flash (§8.3)</span><div class="progress-track"><div class="progress-fill fill-red" style="width:0%"></div></div><span class="pct-label">0%</span></div>
+<div class="progress-row"><span class="progress-label">SSH + déploiement RPi (§8.4)</span><div class="progress-track"><div class="progress-fill fill-red" style="width:0%"></div></div><span class="pct-label">0%</span></div>
+<div class="progress-row"><span class="progress-label">Client MQTT (§5.2)</span><div class="progress-track"><div class="progress-fill fill-red" style="width:0%"></div></div><span class="pct-label">0%</span></div>
+<div class="progress-row"><span class="progress-label">Pipeline ML entraînement/inférence (§7)</span><div class="progress-track"><div class="progress-fill fill-red" style="width:0%"></div></div><span class="pct-label">0%</span></div>
+<div class="progress-row"><span class="progress-label">Console de débogage multi-nœuds (§8.6)</span><div class="progress-track"><div class="progress-fill fill-red" style="width:0%"></div></div><span class="pct-label">0%</span></div>
+<div class="progress-row"><span class="progress-label">Système RAG (§4.2)</span><div class="progress-track"><div class="progress-fill fill-red" style="width:0%"></div></div><span class="pct-label">0%</span></div>
+<div class="progress-row"><span class="progress-label">Dialogue de découverte (§2.1)</span><div class="progress-track"><div class="progress-fill fill-red" style="width:0%"></div></div><span class="pct-label">0%</span></div>
+<div class="progress-row"><span class="progress-label">Workflow déploiement progressif (§9)</span><div class="progress-track"><div class="progress-fill fill-red" style="width:0%"></div></div><span class="pct-label">0%</span></div>
+</div>
+
+<div class="section" id="verdict">
+<h2>Analyse architecturale globale</h2>
+
+<h3>Ce que le code EST aujourd'hui</h3>
+<p>Un éditeur de schémas électroniques visuel fonctionnel : on place des composants (SVG), on trace des fils, et un moteur valide les connexions électriques en temps réel via une analyse de graphe par composantes connexes (NET). L'arsenal matériel est complet avec 13 composants incluant les microcontrôleurs avancés (ESP32, RPi 4) et capteurs spécifiques (DHT22, LDR, LCD1602).</p>
+
+<h3 style="margin-top:1rem">Ce que le CDC demande</h3>
+<p>Un méta-système IA dans lequel l'éditeur schématique n'est que l'un des six modules. La chaîne complète est : dialogue naturel → agents IA (Architecte, Embarqué, Master, UI) → contrat JSON → schéma 2D → code généré → compilation/flash → déploiement SSH → supervision MQTT → debug multi-nœuds. Le tout avec bascule Edge/Cloud (Llama 3.1 via FFI / API externe) et RAG sur projets passés.</p>
+
+<div class="warn-box">
+  <h4>Duplication architecturale critique</h4>
+  <p>Il existe <strong>deux classes <code>ComponentDef</code> incompatibles</strong> : une dans <code>contract.dart</code> (pins = <code>List&lt;PinDef&gt;</code>) et une dans <code>diagram_models.dart</code> (pins = <code>Map&lt;String, ComponentPinDef&gt;</code>). Cette dualité crée une ambiguïté de typage dans tout le système et doit être résolue en priorité.</p>
+</div>
+
+<h3 style="margin-top:1rem">Évolutivité : le code peut-il y arriver ?</h3>
+<div class="findings">
+  <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Provider + états séparés</strong> — L'architecture MultiProvider (SchematicState, SecurityState, OrchestrationState, CommittedState) est modulaire. Ajouter un <code>AIState</code>, un <code>DeploymentState</code> et un <code>DebugState</code> ne nécessite aucune refactorisation.</span></div>
+  <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>IoTContract déjà structuré</strong> — Le modèle de données JSON correspond à 80 % au contrat du CDC. Quelques champs manquants (sensors per-node, contrat versionné dans IoTContract) sont des corrections mineures.</span></div>
+  <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Catalogue matériel exhaustif</strong> — L'intégration des 13+ composants SVG et de leur paramétrage est achevée.</span></div>
+  <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>flutter_libserialport déjà dans pubspec</strong> — La console de débogage série Arduino est techniquement préparée.</span></div>
+  <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong>Dépendances critiques absentes</strong> — <code>dartssh2</code>, <code>mqtt_client</code>, <code>http</code>, <code>ffi</code> ne sont pas dans <code>pubspec.yaml</code>. Le déploiement RPi, la supervision MQTT et l'inférence Llama locale sont bloqués sans eux.</span></div>
+  <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Aucune surface IA</strong> — Le CDC place le dialogue IA comme premier point d'entrée utilisateur (CDC §1, §2.1, §9 étapes 1-5). L'application actuelle n'a pas de panel de chat, pas de client LLM, pas de pipeline d'agents.</span></div>
+</div>
+</div>
+
+<h2>Analyse fichier par fichier</h2>
+
+<div class="file-card" id="f1">
+  <div class="file-header">
+    <span class="file-path">assets/components/... (Tous les SVG & JSON)</span>
+    <span class="badge b-green">100% CDC §6.1</span>
+  </div>
+  <div class="file-body">
+    <div class="file-meta">
+      <span class="badge b-gray">Données JSON & SVG</span>
+      <span class="badge b-blue">Base du catalogue composants</span>
+    </div>
+    <h4>Rôle</h4>
+    <p>Source de vérité des fiches composants : définit les broches, leur type, leur domaine d'alimentation, et la matrice de compatibilité. Fournit le visuel vectoriel exact.</p>
+    <div class="findings">
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>13+ composants disponibles</strong> — Le catalogue couvre bien les MCU requis (Arduino Uno, Nano, ESP32, Raspberry Pi 4) et les capteurs/actionneurs (DHT22, LCD1602, LDR, Potentiomètre, Relais, Buzzer, LED, Boutons), répondant parfaitement aux attentes du CDC §3.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Structure correcte</strong> — La taxonomie de pins (power_5v, gnd, i2c_sda/scl, uart_tx/rx, digital_io, analog_in) est conforme au CDC §6.1. Le champ <code>domain</code> (VDD, VDDA) permet la détection de courts-circuits par domaine.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Matrice globale de compatibilité</strong> — La matrice au niveau racine est bien définie, incluant le type <code>passive</code> pour les boutons et résistances.</span></div>
+      <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong>Matrices de compatibilité vides</strong> — Les composants LED, Résistance, Buzzer, Bouton ont souvent <code>"compatibility_matrix": {}</code>. Le moteur se repose sur les règles NET génériques, mais le CDC §6.2 favorise des règles par composant si nécessaire.</span></div>
+      <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong>Type <code>not_connected</code> absent</strong> — Le CDC §6.1 mentionne explicitement ce type de pin (déclenche une alerte à toute connexion). À intégrer dans les composants pertinents (ex: broche NC du DHT22).</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="file-card" id="f2">
+  <div class="file-header">
+    <span class="file-path">lib/engine/security_checker.dart</span>
+    <span class="badge b-amber">68% CDC §6.2</span>
+  </div>
+  <div class="file-body">
+    <div class="file-meta">
+      <span class="badge b-gray">Moteur de règles</span>
+      <span class="badge b-purple">Algorithme DFS / NET</span>
+    </div>
+    <h4>Rôle</h4>
+    <p>Analyse le graphe des connexions par composantes connexes (NETs) pour détecter les violations électriques. Appelé de façon asynchrone par <code>OrchestrationState</code> avec debounce 400 ms.</p>
+    <div class="findings">
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Analyse par NET (DFS)</strong> — Approche correcte : on construit d'abord le graphe, puis on trouve les composantes connexes avec un DFS itératif (stack), évitant les débordements de pile.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Court-circuit par domaine</strong> — La règle 1 détecte power_* + gnd sur le même domaine (VDD) plutôt que de simplement vérifier la coexistence de types, ce qui évite les faux positifs.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Règles UART TX/TX et RX/RX</strong> — Détecte les collisions UART (2+ TX ou 2+ RX sur le même NET).</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Règles topologiques</strong> — Vérifie que les nœuds déclarés dans le contrat IA existent dans le schéma physique.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Bug potentiel <code>firstWhere</code> sans <code>orElse</code></strong> — Dans <code>_getPinInfoSync</code> et <code>_getPinInfo</code> : <code>this.parts.firstWhere((p) =&gt; p.id == partId)</code> lève un <code>StateError</code> si le composant n'est pas trouvé. Doit utiliser <code>firstWhereOrNull</code> (package <code>collection</code>).</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Matrice de compatibilité ignorée</strong> — Le CDC §6.2 exige de vérifier que le type de la broche source figure dans la <code>compatibility_matrix</code> de la broche de destination. Cette vérification n'est pas implémentée — pourtant c'est la règle principale du moteur.</span></div>
+      <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong><code>_getPinInfo</code> async sans raison</strong> — La méthode est marquée <code>async/await</code> mais n'effectue aucune opération réellement asynchrone. Elle lit uniquement des données en RAM. Cela génère une confusion et du boilerplate inutile. Une version synchrone <code>_getPinInfoSync</code> existe déjà — unifier les deux.</span></div>
+      <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong>Rustine MCU ignorés</strong> — <code>_checkComponentRules</code> saute tous les MCU (<code>if (componentDef.category == 'MCU') continue;</code>) avec un commentaire "🚨 LA RUSTINE". Cela signifie qu'un Arduino sans connexion d'alimentation ne génère aucune alerte.</span></div>
+      <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong>Logique I2C trop stricte</strong> — L'alerte I2C se déclenche si <code>sdaPins.length &gt; 2</code>. Or sur un bus I2C légal avec 1 maître + 2 esclaves, 3 broches SDA sont sur le même NET — c'est tout à fait normal. La règle devrait vérifier qu'il y a au moins 1 maître et détecter les conflits d'adresse, pas compter les broches.</span></div>
+      <div class="finding info"><span class="finding-icon">i</span><span class="finding-text"><strong>Type <code>not_connected</code> non géré</strong> — Le CDC §6.1 mentionne que toute connexion vers une broche <code>not_connected</code> doit déclencher une alerte. Cette règle n'est pas présente.</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="file-card" id="f3">
+  <div class="file-header">
+    <span class="file-path">lib/models/contract.dart</span>
+    <span class="badge b-amber">72% CDC §5.3</span>
+  </div>
+  <div class="file-body">
+    <div class="file-meta">
+      <span class="badge b-gray">Modèles de données</span>
+      <span class="badge b-teal">Contrat IA JSON</span>
+    </div>
+    <h4>Rôle</h4>
+    <p>Définit tous les modèles Dart correspondant au contrat JSON du CDC §5.3 (Listing 1) : <code>IoTContract</code>, <code>HardwareNode</code>, <code>Topology</code>, <code>Sensor</code>, <code>MLModel</code>, <code>SecurityAlert</code>, <code>PinDef</code>, <code>ComponentDef</code>.</p>
+    <div class="findings">
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Structure contractuelle fidèle</strong> — Les classes <code>IoTContract</code>, <code>Topology</code>, <code>HardwareNode</code>, <code>MLModel</code>, <code>Sensor</code> correspondent bien au Listing 1 du CDC §5.3. La désérialisation JSON est complète et robuste.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>MLModel complet</strong> — <code>mode</code>, <code>algorithm</code>, <code>target</code>, <code>artifactFormat</code>, <code>trainingHost</code>, <code>deploymentTarget</code> — tous les champs du CDC §7 sont présents.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>PinDef avec domain</strong> — Le champ <code>domain</code> (VDD, VDDA...) est bien présent pour la détection de courts-circuits par domaine d'alimentation.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Sensors au mauvais niveau hiérarchique</strong> — Dans le CDC Listing 1, <code>sensors</code> et <code>security_alerts</code> sont des tableaux <em>à l'intérieur de chaque</em> <code>hardware_node</code>. Dans le code, <code>sensors</code> est au niveau racine de <code>IoTContract</code> et <code>HardwareNode</code> n'a pas de liste <code>sensors</code>. C'est un écart structurel important avec le CDC.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Doublon <code>ComponentDef</code></strong> — Une deuxième classe <code>ComponentDef</code> est définie dans <code>diagram_models.dart</code> avec une structure totalement différente (pins = <code>Map&lt;String, ComponentPinDef&gt;</code> au lieu de <code>List&lt;PinDef&gt;</code>). Cela crée des conflits d'import et une confusion architecturale.</span></div>
+      <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong><code>contract_version</code> présent mais non exploité</strong> — Le CDC §5.3 insiste sur le versionnage pour la rétrocompatibilité. Le champ existe mais aucune logique de migration ou de validation de version n'est implémentée.</span></div>
+      <div class="finding info"><span class="finding-icon">i</span><span class="finding-text"><strong>Manque <code>copyWith</code></strong> — Pour la chaîne d'agents (Phase 1→2→3→4), chaque agent enrichit le contrat. Sans méthodes <code>copyWith()</code>, chaque mise à jour nécessite de reconstruire l'objet complet, ce qui rend le pipeline d'agents laborieux.</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="file-card" id="f4">
+  <div class="file-header">
+    <span class="file-path">lib/models/diagram_models.dart</span>
+    <span class="badge b-amber">65% CDC §6.3</span>
+  </div>
+  <div class="file-body">
+    <div class="file-meta">
+      <span class="badge b-gray">Modèles visuels</span>
+      <span class="badge b-blue">Schéma 2D</span>
+    </div>
+    <h4>Rôle</h4>
+    <p>Modèles pour la représentation graphique 2D : <code>DiagramPart</code> (composant placé), <code>DiagramConnection</code> (fil), <code>PinPosition</code> (coordonnées géométriques), <code>ComponentPinDatabase</code> (singleton in-memory).</p>
+    <div class="findings">
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Format Wokwi</strong> — <code>DiagramConnection.fromJson(List)</code> parse le format Wokwi <code>["part:pin", "part:pin", "color", [...routing]]</code>. Choix judicieux qui permet d'importer des projets existants Wokwi directement.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong><code>ComponentPinDatabase</code> statique</strong> — Le singleton Map en RAM pour les coordonnées SVG des broches permet des lectures synchrones et immédiates au moment du rendu, sans latence asynchrone.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Doublon <code>ComponentDef</code> / <code>ComponentPinDef</code></strong> — Ce fichier définit ses propres classes <code>ComponentDef</code> et <code>ComponentPinDef</code> qui coexistent avec celles de <code>contract.dart</code>. La version ici a <code>pins: Map&lt;String, ComponentPinDef&gt;</code> et un <code>getPinById</code> basé sur Map — incompatible avec la version de <code>contract.dart</code> qui utilise <code>List&lt;PinDef&gt;</code>.</span></div>
+      <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong>Champs mutables dans <code>DiagramPart</code></strong> — <code>top</code>, <code>left</code>, <code>rotate</code> sont mutables directement sur l'objet. C'est fonctionnel mais contraire aux bonnes pratiques Flutter (prefer immutable + copyWith). Cela complique le <code>shouldRepaint</code> du <code>WireLayer</code>.</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="file-card" id="f5">
+  <div class="file-header">
+    <span class="file-path">lib/data/hardware_catalog.dart</span>
+    <span class="badge b-green">90% CDC §6.1</span>
+  </div>
+  <div class="file-body">
+    <div class="file-meta">
+      <span class="badge b-gray">Singleton</span>
+      <span class="badge b-teal">Chargement JSON + SVG</span>
+    </div>
+    <h4>Rôle</h4>
+    <p>Charge au démarrage le catalogue JSON et les SVG des composants, puis les met en cache en RAM. Lie les types de pin JSON aux coordonnées géométriques extraites des SVG.</p>
+    <div class="findings">
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Singleton bien implémenté</strong> — Pattern <code>factory + _internal()</code> avec guard <code>_initialized</code> : l'initialisation ne peut se faire qu'une seule fois même si appelée depuis plusieurs endroits.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Fusion JSON + SVG</strong> — Après parsing SVG, le type de broche est pris depuis le JSON (priorité) et non depuis le SVG. Correct : le SVG définit la géométrie, le JSON définit la sémantique électrique.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Chargement isolé via <code>compute()</code></strong> — Le parsing SVG est délégué à <code>SvgParser.parse()</code> qui utilise <code>compute()</code> (isolate Flutter). Pas de blocage du thread UI.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Dictionnaire SVG dupliqué 3 fois</strong> — La map <code>{'wokwi-arduino-uno': 'Arduino_uno_R3.svg', ...}</code> est copiée-collée dans <code>hardware_catalog.dart</code>, <code>draggable_part.dart</code> et son double. C'est une violation DRY majeure : toute modification exige 3 mises à jour synchrones.</span></div>
+      <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong>Aucune validation des fiches au chargement</strong> — Si un composant JSON a un ID de broche qui ne correspond à aucun élément SVG, l'erreur est silencieuse (<code>debugPrint</code> puis on continue). Il devrait y avoir une liste d'erreurs de chargement consultable.</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="file-card" id="f6">
+  <div class="file-header">
+    <span class="file-path">lib/state/committed_state.dart</span>
+    <span class="badge b-amber">50% CDC §9</span>
+  </div>
+  <div class="file-body">
+    <div class="file-meta">
+      <span class="badge b-gray">State management</span>
+      <span class="badge b-blue">État validé</span>
+    </div>
+    <h4>Rôle</h4>
+    <p>Représente l'état "committed" (validé électriquement). Ne peut être mis à jour que si aucune alerte critique n'existe. Expose aussi <code>toIoTContract()</code> pour générer un contrat depuis le schéma visuel.</p>
+    <div class="findings">
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Pattern Intent/Committed</strong> — La séparation entre ce que l'utilisateur dessine (<code>SchematicState</code>) et ce qui est validé (<code>CommittedState</code>) est architecturalement correcte et conforme au CDC §6.4.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong><code>toIoTContract()</code> hardcode la topologie</strong> — La détection du Master cherche uniquement un composant de type <code>'raspberry_pi_4'</code>. Cela exclut les topologies A (PC maître), D (ESP32 autonome), et toute topologie hybride. Le CDC §2.2 exige que la topologie soit flexible et non présumée.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Tous les <code>wokwi-*</code> deviennent "slaves"</strong> — <code>slaveNodes</code> filtre <code>p.type.startsWith('wokwi-')</code> ce qui inclut les LED, résistances et buzzer comme nœuds esclaves IoT — ce qui est sémantiquement faux.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Tous les pins typés <code>digital_io</code></strong> — Dans <code>_getPinUsages()</code>, le type de chaque broche est codé en dur à <code>'digital_io'</code> avec le commentaire "À améliorer avec HardwareCatalog". Ce bug était connu.</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="file-card" id="f7">
+  <div class="file-header">
+    <span class="file-path">lib/state/orchestration_state.dart</span>
+    <span class="badge b-amber">45% CDC §8</span>
+  </div>
+  <div class="file-body">
+    <div class="file-meta">
+      <span class="badge b-gray">Orchestrateur</span>
+      <span class="badge b-purple">Debounce + coordination</span>
+    </div>
+    <div class="findings">
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Debounce 400 ms</strong> — La sécurité n'est pas recalculée à 60 FPS lors des déplacements. C'est une optimisation correcte et indispensable pour les performances.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong><code>submitChanges</code> vérifie la sécurité</strong> — Un commit est refusé si des alertes critiques existent, conformément au CDC §6.4.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong><code>Future&lt;bool&gt;</code> ignoré en aval</strong> — Dans <code>SchematicWorkspace</code>, <code>onSubmit: () =&gt; orchestrationState.submitChanges()</code> encapsule un Future dans un VoidCallback. Le résultat <code>false</code> (commit refusé) est silencieusement ignoré — l'utilisateur ne reçoit aucun feedback visuel.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Aucun pipeline IA</strong> — L'orchestrateur devrait coordonner les 4 agents (Architecte → Embarqué → Master → UI) selon le CDC §5.2. Il ne connaît pas le module IA.</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="file-card" id="f8">
+  <div class="file-header">
+    <span class="file-path">lib/state/schematic_state.dart</span>
+    <span class="badge b-amber">60% CDC §6.3</span>
+  </div>
+  <div class="file-body">
+    <div class="file-meta">
+      <span class="badge b-gray">State management</span>
+      <span class="badge b-blue">État schéma (intent)</span>
+    </div>
+    <div class="findings">
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>API CRUD complète</strong> — <code>addPart</code>, <code>removePart</code>, <code>addConnection</code>, <code>removeConnection</code>, <code>updatePartPosition</code>, <code>updatePartRotation</code> — toutes les opérations nécessaires au dessin.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Optimisation drag</strong> — <code>setDraggedPart(id)</code> permet au <code>WireLayer</code> de basculer en "ligne droite" lors d'un déplacement, évitant le recalcul orthogonal à chaque pixel.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Recalcul sécurité sur chaque déplacement</strong> — <code>_checkSecurity()</code> est appelé dans <code>updatePartPosition()</code>. Or un changement de position ne modifie pas la topologie des connexions — il ne peut pas créer de court-circuit. Ce DFS est lancé inutilement des dizaines de fois par seconde pendant un drag, même avec le debounce d'OrchestrationState (car SchematicState a son propre appel direct).</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong><code>_checkSecurity()</code> async fire-and-forget</strong> — Les méthodes sync (<code>addPart</code>, etc.) appellent <code>_checkSecurity()</code> sans <code>await</code>. Si deux changements rapides se produisent, les résultats peuvent arriver dans le désordre (race condition sur <code>_alerts</code>).</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="file-card" id="f9">
+  <div class="file-header">
+    <span class="file-path">lib/state/security_state.dart</span>
+    <span class="badge b-green">80% CDC §6.2</span>
+  </div>
+  <div class="file-body">
+    <div class="file-meta"><span class="badge b-gray">State management</span><span class="badge b-teal">Alertes de sécurité</span></div>
+    <div class="findings">
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>ChangeNotifier simple et propre</strong> — Séparation claire entre la logique de vérification (SecurityChecker) et l'état observable (SecurityState). Bonne architecture.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong><code>canCompile()</code> basé sur les critiques</strong> — Conforme au CDC §6.4 : le bouton de compilation est désactivé en présence d'alertes critiques.</span></div>
+      <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong>Aucune déduplication</strong> — Si le même code d'alerte est généré plusieurs fois (ex: <code>SHORT_CIRCUIT</code> détecté deux fois en raison d'un chemin double), l'utilisateur voit deux messages identiques. Ajouter un filtre par <code>(code, netIndex)</code>.</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="file-card" id="f10">
+  <div class="file-header">
+    <span class="file-path">lib/utils/svg_parser.dart</span>
+    <span class="badge b-red">Bug critique — Matrix4</span>
+  </div>
+  <div class="file-body">
+    <div class="file-meta"><span class="badge b-gray">Parser SVG</span><span class="badge b-purple">Extraction géométrique pins</span></div>
+    <h4>Rôle</h4>
+    <p>Parse les fichiers SVG des composants pour extraire les coordonnées absolues de chaque broche, en appliquant récursivement toutes les transformations CSS/SVG (translate, rotate, matrix).</p>
+    <div class="findings">
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Isolation via <code>compute()</code></strong> — Le parsing est exécuté dans un isolate Dart séparé. Aucun blocage du thread UI même pour des SVG complexes.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Priorité circle/use sur rect</strong> — La logique cherche d'abord une forme circulaire (vraie broche), puis une forme <code>use</code>, puis se replie sur <code>rect</code>. Correct pour les SVG Wokwi où les broches sont des cercles.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Bug Matrix4 : ordre des colonnes inversé</strong> — Le CDC SVG <code>matrix(a,b,c,d,e,f)</code> signifie x'=ax+cy+e, y'=bx+dy+f. En colonne-majeur (vector_math), les colonnes doivent être [a,b,0,0], [c,d,0,0], [0,0,1,0], [e,f,0,1]. Le code actuel place les valeurs en <code>col0=[a,c,0,e]</code> et <code>col3=[0,0,0,1]</code> — les translations disparaissent et la rotation est transposée. Les positions de broches sont incorrectes pour tout composant utilisant des transformations <code>matrix()</code>.</span></div>
+      <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong>Transformation <code>scale</code> absente</strong> — SVG supporte <code>scale(sx, sy)</code> dans les attributs <code>transform</code>. Non géré. Les SVG utilisant scale() auront leurs broches mal positionnées.</span></div>
+    </div>
+    <span class="code-label">Bug actuel (incorrect) vs correction à apporter</span>
+    <pre>// ❌ BUG : ordre col0 = [a,c,0,e] — translation perdue, rotation transposée
+vm.Matrix4(
+  args[0], args[2], 0, args[4],  // col0 ← FAUX
+  args[1], args[3], 0, args[5],  // col1 ← FAUX
+  0, 0, 1, 0,
+  0, 0, 0, 1,                    // col3 ← manque e,f
+);
+
+// ✅ CORRECTION : SVG matrix(a,b,c,d,e,f) en colonne-majeur correct
+// col0=[a,b,0,0] col1=[c,d,0,0] col2=[0,0,1,0] col3=[e,f,0,1]
+vm.Matrix4(
+  args[0], args[1], 0, 0,   // col0: a, b
+  args[2], args[3], 0, 0,   // col1: c, d
+  0,       0,       1, 0,   // col2
+  args[4], args[5], 0, 1,   // col3: e, f (translation)
+);</pre>
+  </div>
+</div>
+
+<div class="file-card" id="f11">
+  <div class="file-header">
+    <span class="file-path">lib/widgets/alert_banner.dart</span>
+    <span class="badge b-amber">60% CDC §6.4</span>
+  </div>
+  <div class="file-body">
+    <div class="file-meta"><span class="badge b-gray">Widget UI</span><span class="badge b-red">Bandeau alertes</span></div>
+    <div class="findings">
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Distinction critique/warning</strong> — Fond rouge pour les critiques, amber pour les warnings. Affichage du code d'alerte structuré.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Limite à 5 alertes + compteur</strong> — Évite l'encombrement de l'interface en cas de nombreuses erreurs.</span></div>
+      <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong>Pas de bouton "Confirmer en connaissance de cause"</strong> — Le CDC §6.4 exige qu'une alerte critique puisse être levée par "confirmation explicite et consciente de l'utilisateur". Il n'y a pas de mécanisme d'override de l'alerte avec accusé de réception.</span></div>
+      <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong>Pas de lien vers la broche fautive</strong> — Idéalement, cliquer sur une alerte devrait sélectionner et mettre en évidence la connexion problématique dans le schéma.</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="file-card" id="f12">
+  <div class="file-header">
+    <span class="file-path">lib/widgets/draggable_part.dart</span>
+    <span class="badge b-amber">55% CDC §6.3</span>
+  </div>
+  <div class="file-body">
+    <div class="file-meta"><span class="badge b-gray">Widget UI</span><span class="badge b-blue">Composant draggable</span></div>
+    <div class="findings">
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong><code>RepaintBoundary</code></strong> — Chaque composant a sa propre couche de repeinture. Un composant qui bouge ne redessine pas les autres.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Double-tap pour rotation 90°</strong> — Geste intuitif, correctement implémenté.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Fichier dupliqué dans le code fourni</strong> — <code>draggable_part.dart</code> apparaît deux fois avec le même contenu. Vérifier si le projet source contient effectivement deux fichiers identiques (probable erreur de copie).</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Dictionnaire SVG en double</strong> — La même map <code>svgMap</code> est définie localement dans <code>_buildSvg()</code> alors qu'elle existe déjà dans <code>HardwareCatalog._getSvgPath()</code>. Violation DRY — centraliser dans HardwareCatalog et appeler <code>HardwareCatalog().getSvgPath(type)</code> ici.</span></div>
+      <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong>Pas de clic sur broche pour créer une connexion</strong> — L'éditeur ne permet pas de dessiner des fils en cliquant sur une broche source puis une broche destination. C'est une interaction fondamentale d'un éditeur schématique.</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="file-card" id="f13">
+  <div class="file-header">
+    <span class="file-path">lib/widgets/schematic_workspace.dart</span>
+    <span class="badge b-red">35% CDC §1 §8</span>
+  </div>
+  <div class="file-body">
+    <div class="file-meta"><span class="badge b-gray">Widget principal</span><span class="badge b-purple">Interface utilisateur</span></div>
+    <div class="findings">
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong><code>InteractiveViewer</code> + grille</strong> — Zoom/pan sur une zone 3000×3000, grille visuelle. Bonne base pour un éditeur.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Stack Grid/Wires/Parts</strong> — Ordre de rendu correct avec <code>RepaintBoundary</code> sur chaque couche.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Aucun panel IA</strong> — Le CDC §1, §2.1 et §9 placent le chat IA comme point d'entrée principal. Cette interface n'a aucun widget de dialogue. C'est l'absence la plus critique de toute l'application.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Pas de palette de composants</strong> — L'utilisateur ne peut pas ajouter de nouveaux composants par drag-and-drop depuis une bibliothèque. Seul le projet de démo peut être chargé.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Pas d'outil de tracé de fils</strong> — Il n'y a aucun moyen de créer une connexion entre deux broches depuis l'interface graphique.</span></div>
+      <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong><code>onSubmit</code> perd le résultat asynchrone</strong> — <code>onSubmit: () =&gt; orchestrationState.submitChanges()</code> : le <code>Future&lt;bool&gt;</code> est casté en <code>VoidCallback</code> et son résultat <code>false</code> (commit refusé) est silencieux pour l'utilisateur.</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="file-card" id="f14">
+  <div class="file-header">
+    <span class="file-path">lib/widgets/wire_layer.dart</span>
+    <span class="badge b-amber">65% CDC §6.3</span>
+  </div>
+  <div class="file-body">
+    <div class="file-meta"><span class="badge b-gray">Widget rendu</span><span class="badge b-blue">Tracé des fils</span></div>
+    <div class="findings">
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Parser routage Wokwi (h/v/*)</strong> — Interprétation des instructions de routage au format Wokwi avec finition angle droit. Compatible avec les projets importés.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Rotation des points de broche</strong> — <code>_rotatePoint()</code> applique la rotation du composant aux coordonnées absolues de chaque broche. Calcul géométrique correct.</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Mode drag allégé</strong> — Pendant un glisser, les fils concernés deviennent des lignes droites (opacité réduite), évitant le recalcul du routage orthogonal à chaque pixel.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong><code>shouldRepaint</code> toujours <code>true</code></strong> — La couche des fils se redessine à chaque notification, même si rien n'a changé. Avec un <code>RepaintBoundary</code> au-dessus, cela annule partiellement les gains du <code>RepaintBoundary</code> sur les composants.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong><code>firstWhere</code> avec <code>throw Exception()</code></strong> — Dans <code>_getPinAbsolutePositions</code>, si un composant n'existe plus, l'exception est levée et propagée silencieusement via le <code>try</code> implicite de CustomPainter. Utiliser <code>firstWhereOrNull</code> avec retour <code>null</code> explicite.</span></div>
+      <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong>Routage de repli non optimal</strong> — <code>_calculateOrthogonalPath</code> utilise <code>laneOffset = (index % 8) * 6.0 - 20.0</code> pour décaler les fils. C'est un hack fonctionnel mais qui crée des recouvrements sur des schémas denses. Un algorithme A* résoudrait cela proprement.</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="file-card" id="f15">
+  <div class="file-header">
+    <span class="file-path">lib/main.dart</span>
+    <span class="badge b-amber">40% CDC §8 §1</span>
+  </div>
+  <div class="file-body">
+    <div class="file-meta"><span class="badge b-gray">Point d'entrée</span></div>
+    <div class="findings">
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong><code>MultiProvider</code> bien configuré</strong> — Ordre correct des providers : Schematic → Committed → Security → Orchestration (qui dépend des trois précédents).</span></div>
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Initialisation du catalogue avant runApp</strong> — <code>HardwareCatalog().initialize()</code> est attendu avant le démarrage. Aucun état "chargement en cours" à gérer dans les widgets.</span></div>
+      <div class="finding warn"><span class="finding-icon">⚠</span><span class="finding-text"><strong>Projet de démo hors sujet</strong> — Le projet démo (piano 8 boutons + buzzer) n'illustre pas les capacités IoT de l'application. Un projet de démo représentant la Topologie B ou C du CDC serait plus pertinent pour les démonstrations.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>Navigation absente</strong> — L'application n'a qu'une seule page (<code>HomePage</code> = <code>SchematicWorkspace</code>). Le CDC décrit 6 modules distincts qui nécessitent une navigation multi-vues (chat IA, éditeur, console de debug, paramètres déploiement...).</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="file-card" id="f16">
+  <div class="file-header">
+    <span class="file-path">pubspec.yaml</span>
+    <span class="badge b-red">30% CDC §8</span>
+  </div>
+  <div class="file-body">
+    <div class="file-meta"><span class="badge b-gray">Dépendances projet</span></div>
+    <div class="findings">
+      <div class="finding ok"><span class="finding-icon">✓</span><span class="finding-text"><strong>Présents et corrects</strong> — <code>flutter_svg</code>, <code>provider</code>, <code>xml</code>, <code>vector_math</code>, <code>flutter_libserialport</code>, <code>collection</code>. Ces dépendances couvrent l'éditeur schématique et le port série pour la console Arduino.</span></div>
+      <div class="finding crit"><span class="finding-icon">✗</span><span class="finding-text"><strong>6 dépendances critiques manquantes</strong> — <code>dartssh2</code> (SSH RPi §8.4), <code>mqtt_client</code> (supervision §5.2), <code>http</code> ou <code>dio</code> (Cloud LLM API §5.1), <code>ffi</code> (Edge Llama.cpp §5.1), <code>file_picker</code> (CSV pour ML §7.1), <code>path_provider</code> (fichiers modèles .pkl/.h5).</span></div>
+    </div>
+    <span class="code-label">Ajouts requis dans pubspec.yaml</span>
+    <pre>dependencies:
+  # Existantes (OK)
+  flutter_svg: ^2.3.0
+  provider: ^6.1.1
+  xml: ^6.3.0
+  vector_math: ^2.1.4
+  flutter_libserialport: ^0.6.0
+  collection: ^1.17.0
+
+  # À AJOUTER — CDC §5.1 (Module IA Cloud)
+  http: ^1.2.0
+
+  # À AJOUTER — CDC §8.4 (SSH Raspberry Pi)
+  dartssh2: ^2.9.0
+
+  # À AJOUTER — CDC §5.1 (Client MQTT supervision)
+  mqtt_client: ^10.0.0
+
+  # À AJOUTER — CDC §7.1 (Sélection CSV dataset ML)
+  file_picker: ^8.0.0
+
+  # À AJOUTER — CDC §7 (Stockage fichiers .pkl/.h5)
+  path_provider: ^2.1.0
+
+  # À AJOUTER — CDC §5.1 Edge (Llama.cpp via FFI)
+  ffi: ^2.1.0</pre>
+  </div>
+</div>
+
+<div class="section" id="gap">
+<h2>Tableau de conformité CDC ↔ Code actuel</h2>
+<div style="overflow-x:auto">
+<table class="gap-table">
+<thead>
+  <tr>
+    <th>Fonctionnalité CDC</th>
+    <th>Section CDC</th>
+    <th>État</th>
+    <th>Notes</th>
+  </tr>
+</thead>
+<tbody>
+  <tr><td>Représentation 2D schéma + fils</td><td>§6.3</td><td><span class="status s-partial">Partiel 55%</span></td><td>Rendu OK, pas d'outil tracé fil, pas de palette composants</td></tr>
+  <tr><td>Moteur de règles de sécurité électrique</td><td>§6.2</td><td><span class="status s-partial">Partiel 68%</span></td><td>NET-based OK; matrice compatibilité non utilisée; not_connected absent</td></tr>
+  <tr><td>Fiches composants (taxonomie broches)</td><td>§6.1</td><td><span class="status s-done">Conforme 100%</span></td><td>MCU + 10 Capteurs requis dûment provisionnés et lus par le catalogue matériel</td></tr>
+  <tr><td>Modèle contrat JSON (§5.3 Listing 1)</td><td>§5.3</td><td><span class="status s-partial">Partiel 72%</span></td><td>Structure OK; sensors au mauvais niveau; doublon ComponentDef</td></tr>
+  <tr><td>Alertes de sécurité avec bandeau rouge</td><td>§6.4</td><td><span class="status s-partial">Partiel 70%</span></td><td>Bannière présente; pas de bouton "confirmer en connaissance de cause"</td></tr>
+  <tr><td>Blocage compilation si alerte critique</td><td>§6.4</td><td><span class="status s-partial">Partiel 60%</span></td><td>Logique présente; retour visuel incomplet (VoidCallback perd Future)</td></tr>
+  <tr><td>Dialogue de découverte utilisateur</td><td>§2.1</td><td><span class="status s-missing">Absent 0%</span></td><td>Aucun panel de chat IA dans l'interface</td></tr>
+  <tr><td>Module IA — bascule Edge/Cloud</td><td>§5.1</td><td><span class="status s-missing">Absent 0%</span></td><td>Ni Llama local (FFI) ni API Cloud implémentés</td></tr>
+  <tr><td>Chain of Thought — 4 agents IA</td><td>§5.2</td><td><span class="status s-missing">Absent 0%</span></td><td>Agents Architecte, Embarqué, Master, UI non implémentés</td></tr>
+  <tr><td>Génération code C++ (MCU)</td><td>§5.2</td><td><span class="status s-missing">Absent 0%</span></td><td>Champ code_cpp existe dans HardwareNode mais jamais rempli</td></tr>
+  <tr><td>Génération code Python (Master/RPi)</td><td>§5.2</td><td><span class="status s-missing">Absent 0%</span></td><td>Champ code_python existe mais jamais rempli</td></tr>
+  <tr><td>Compilation arduino-cli</td><td>§8.3</td><td><span class="status s-missing">Absent 0%</span></td><td>Process.run() non utilisé</td></tr>
+  <tr><td>Flash arduino-cli / esptool.py</td><td>§8.3</td><td><span class="status s-missing">Absent 0%</span></td><td>flutter_libserialport présent mais non utilisé pour cet usage</td></tr>
+  <tr><td>États déploiement par nœud</td><td>§9</td><td><span class="status s-missing">Absent 0%</span></td><td>CDC: non connecté / prêt / flashé / en exécution</td></tr>
+  <tr><td>Client SSH (dartssh2) RPi</td><td>§8.4</td><td><span class="status s-missing">Absent 0%</span></td><td>Dépendance absente du pubspec</td></tr>
+  <tr><td>Exécuteur Python local (Cloud/Master)</td><td>§8.5</td><td><span class="status s-missing">Absent 0%</span></td><td>Process.run() pour python non implémenté</td></tr>
+  <tr><td>Client MQTT (supervision)</td><td>§5.2</td><td><span class="status s-missing">Absent 0%</span></td><td>Dépendance absente du pubspec</td></tr>
+  <tr><td>Console debug multi-nœuds (onglets)</td><td>§8.6</td><td><span class="status s-missing">Absent 0%</span></td><td>CDC: onglet par nœud, source série/SSH selon type</td></tr>
+  <tr><td>Pipeline ML — entraînement (train_model.py)</td><td>§7.1</td><td><span class="status s-missing">Absent 0%</span></td><td>Modèle MLModel défini mais génération du script absente</td></tr>
+  <tr><td>Pipeline ML — inférence (inference_*.py)</td><td>§7.2</td><td><span class="status s-missing">Absent 0%</span></td><td>Déploiement SSH vers RPi cible non implémenté</td></tr>
+  <tr><td>RAG sur projets existants</td><td>§4.2</td><td><span class="status s-missing">Absent 0%</span></td><td>Aucune base vectorielle, aucun mécanisme de retrieval</td></tr>
+  <tr><td>Génération widgets UI dynamiques (Agent UI)</td><td>§5.2</td><td><span class="status s-missing">Absent 0%</span></td><td>Remplacement prévu de Grafana/Node-RED</td></tr>
+  <tr><td>Topologies de référence A-D</td><td>§2.2</td><td><span class="status s-missing">Absent 0%</span></td><td>toIoTContract() ne génère qu'une topologie hardcodée partielle</td></tr>
+  <tr><td>Déploiement progressif nœud par nœud</td><td>§9</td><td><span class="status s-missing">Absent 0%</span></td><td>CDC §9 étape 7 : chaque nœud déployable indépendamment</td></tr>
+  <tr><td>Représentation 3D (évolution)</td><td>§6.3</td><td><span class="status s-missing">Planifié</span></td><td>CDC V2 — non attendu en MVP</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+
+<div class="section" id="algos">
+<h2>Propositions d'algorithmes d'optimisation</h2>
+<p>Chaque proposition inclut le contexte (quel problème résout-elle), l'algorithme précis avec code Dart/pseudo-code directement intégrable, et l'impact attendu.</p>
+
+<div class="algo-card">
+  <div class="algo-header">
+    <div class="algo-num b-red" style="background:var(--red-bg);color:var(--red)">1</div>
+    <div>
+      <div class="algo-title">Correction critique — Matrix4 SVG (svg_parser.dart)</div>
+      <div style="font-size:12px;color:var(--text3)">Priorité maximale — les positions de broches sont incorrectes pour les composants complexes</div>
+    </div>
+    <span class="badge b-red">BUG CRITIQUE</span>
+  </div>
+  <div class="algo-body">
+    <p>Le SVG <code>matrix(a,b,c,d,e,f)</code> définit la transformation x'=ax+cy+e, y'=bx+dy+f. En vector_math, les arguments du constructeur <code>Matrix4</code> remplissent la matrice en ordre colonne-majeur. Les 4 premières valeurs constituent la colonne 0, les 4 suivantes la colonne 1, etc. La version actuelle place incorrectement les valeurs, perdant les translations (e,f) et transposant la rotation.</p>
+    <span class="code-label">Remplacement dans _parseTransform (cas 'matrix') :</span>
+    <pre>case 'matrix':
+  if (args.length == 6) {
+    // SVG matrix(a, b, c, d, e, f) :
+    //   x' = a*x + c*y + e
+    //   y' = b*x + d*y + f
+    //
+    // vector_math Matrix4 est colonne-majeur :
+    //   col0 = [a, b, 0, 0]   (2 premiers args)
+    //   col1 = [c, d, 0, 0]   (args 2 et 3)
+    //   col2 = [0, 0, 1, 0]
+    //   col3 = [e, f, 0, 1]   (translation)
+    matrix.multiply(
+      vm.Matrix4(
+        args[0], args[1], 0.0, 0.0,  // col0
+        args[2], args[3], 0.0, 0.0,  // col1
+        0.0,     0.0,     1.0, 0.0,  // col2
+        args[4], args[5], 0.0, 1.0,  // col3 — translation!
+      ),
+    );
+  }
+  break;</pre>
+  </div>
+</div>
+
+<div class="algo-card">
+  <div class="algo-header">
+    <div class="algo-num" style="background:var(--red-bg);color:var(--red)">2</div>
+    <div>
+      <div class="algo-title">Union-Find incrémental pour la gestion des NETs (security_checker.dart)</div>
+      <div style="font-size:12px;color:var(--text3)">Remplace le DFS O(V+E) complet par O(α·n) amortized pour les ajouts de connexions</div>
+    </div>
+    <span class="badge b-purple">PERFORMANCE</span>
+  </div>
+  <div class="algo-body">
+    <p>Actuellement, chaque appel à <code>check()</code> reconstruit entièrement le graphe et relance un DFS. Avec Union-Find (Disjoint Set Union), les composantes connexes sont maintenues incrémentalement : ajouter une connexion = une union en O(α(n)). Seul le NET modifié est revérifié.</p>
+    <span class="code-label">Nouvelle classe à créer : lib/engine/net_union_find.dart</span>
+    <pre>import 'package:collection/collection.dart';
+
+/// Union-Find avec compression de chemin + union par rang.
+/// Complexité : O(α(n)) par opération (quasi-constant en pratique).
+class NetUnionFind {
+  final Map&lt;String, String&gt; _parent = {};
+  final Map&lt;String, int&gt; _rank = {};
+
+  /// Ajoute une broche isolée (identifiant: "partId:pinId")
+  void addPin(String pin) {
+    _parent.putIfAbsent(pin, () => pin);
+    _rank.putIfAbsent(pin, () => 0);
+  }
+
+  /// Trouve la racine du NET (avec compression de chemin)
+  String find(String x) {
+    if (_parent[x] == null) addPin(x);
+    if (_parent[x] != x) {
+      _parent[x] = find(_parent[x]!); // Compression récursive
+    }
+    return _parent[x]!;
+  }
+
+  /// Fusionne les NETs de deux broches (union par rang)
+  void union(String a, String b) {
+    final ra = find(a), rb = find(b);
+    if (ra == rb) return; // Déjà dans le même NET
+    final rankA = _rank[ra]!, rankB = _rank[rb]!;
+    if (rankA &lt; rankB) { _parent[ra] = rb; }
+    else if (rankA &gt; rankB) { _parent[rb] = ra; }
+    else { _parent[rb] = ra; _rank[ra] = rankA + 1; }
+  }
+
+  /// Retourne true si deux broches sont dans le même NET
+  bool sameNet(String a, String b) => find(a) == find(b);
+
+  /// Retourne toutes les broches du même NET qu'une broche donnée
+  Set&lt;String&gt; getNet(String pin) {
+    final root = find(pin);
+    return _parent.keys.where((k) => find(k) == root).toSet();
+  }
+
+  /// Retourne tous les NETs distincts (Map racine → membres)
+  Map&lt;String, Set&lt;String&gt;&gt; getAllNets() {
+    final nets = &lt;String, Set&lt;String&gt;&gt;{};
+    for (final pin in _parent.keys) {
+      nets.putIfAbsent(find(pin), () => {}).add(pin);
+    }
+    return nets;
+  }
+
+  /// Reconstruit depuis une liste de connexions (après suppression)
+  static NetUnionFind buildFrom(
+    List&lt;DiagramPart&gt; parts,
+    List&lt;DiagramConnection&gt; connections,
+  ) {
+    final uf = NetUnionFind();
+    for (final p in parts) {
+      // Enregistrer chaque broche comme nœud isolé
+      final catalog = HardwareCatalog();
+      final def = catalog.getComponentDef(p.type);
+      for (final pin in def?.pins ?? []) {
+        uf.addPin('${p.id}:${pin.id}');
+      }
+    }
+    for (final conn in connections) {
+      uf.union('${conn.fromPartId}:${conn.fromPinName}',
+               '${conn.toPartId}:${conn.toPinName}');
+    }
+    return uf;
+  }
+}</pre>
+    <p>Utilisation dans <code>SecurityChecker</code> : remplacer <code>_buildConnectionGraph()</code> + DFS par <code>NetUnionFind.buildFrom(parts, connections).getAllNets()</code>, puis appliquer <code>_checkNetRules</code> sur chaque NET retourné.</p>
+  </div>
+</div>
+
+<div class="algo-card">
+  <div class="algo-header">
+    <div class="algo-num" style="background:var(--amber-bg);color:var(--amber)">3</div>
+    <div>
+      <div class="algo-title">Vérification de compatibilité via compatibility_matrix (security_checker.dart)</div>
+      <div style="font-size:12px;color:var(--text3)">La règle principale du CDC §6.2 — actuellement non implémentée</div>
+    </div>
+    <span class="badge b-red">FONCTIONNALITÉ MANQUANTE</span>
+  </div>
+  <div class="algo-body">
+    <p>Le CDC §6.2 stipule : "Pour chaque connexion déclarée dans pins_used, le moteur vérifie que le type de la broche source figure bien dans la compatibility_matrix de la broche de destination." Cette règle est absente. Voici l'implémentation complète :</p>
+    <span class="code-label">Méthode à ajouter dans SecurityChecker :</span>
+    <pre>/// CDC §6.2 — Règle principale : vérification matrice de compatibilité
+List&lt;SecurityAlert&gt; _checkCompatibilityMatrix() {
+  final alerts = &lt;SecurityAlert&gt;[];
+  
+  for (final conn in connections) {
+    // Récupérer les infos des deux broches
+    final fromInfo = _getPinInfoSync('${conn.fromPartId}:${conn.fromPinName}');
+    final toInfo   = _getPinInfoSync('${conn.toPartId}:${conn.toPinName}');
+    if (fromInfo == null || toInfo == null) continue;
+
+    // Récupérer la matrice du composant source
+    final fromPart = parts.firstWhereOrNull((p) =&gt; p.id == conn.fromPartId);
+    if (fromPart == null) continue;
+    final fromDef = hardwareCatalog.getComponentDef(fromPart.type);
+
+    // Utiliser la matrice locale du composant si disponible,
+    // sinon la matrice globale du catalogue
+    final matrix = (fromDef?.compatibilityMatrix.isNotEmpty == true)
+        ? fromDef!.compatibilityMatrix
+        : hardwareCatalog.globalMatrix; // à exposer dans HardwareCatalog
+
+    final allowed = matrix[fromInfo.type] ?? [];
+    
+    if (allowed.isNotEmpty && !allowed.contains(toInfo.type)) {
+      alerts.add(SecurityAlert(
+        severity: 'critical',
+        code: 'PIN_TYPE_INCOMPATIBLE',
+        message:
+            'Connexion incompatible : ${conn.fromPartId}.${conn.fromPinName} '
+            '(${fromInfo.type}) → ${conn.toPartId}.${conn.toPinName} '
+            '(${toInfo.type}). Types autorisés : ${allowed.join(", ")}.',
+      ));
+    }
+
+    // Cas spécial : broche not_connected (CDC §6.1)
+    if (fromInfo.type == 'not_connected' || toInfo.type == 'not_connected') {
+      alerts.add(SecurityAlert(
+        severity: 'critical',
+        code: 'NOT_CONNECTED_PIN',
+        message:
+            'Broche not_connected utilisée : '
+            '${conn.fromPartId}.${conn.fromPinName} → '
+            '${conn.toPartId}.${conn.toPinName}.',
+      ));
+    }
+  }
+  return alerts;
+}
+
+// Ajouter l'appel dans check() :
+// alerts.addAll(_checkCompatibilityMatrix());</pre>
+  </div>
+</div>
+
+<div class="algo-card">
+  <div class="algo-header">
+    <div class="algo-num" style="background:var(--amber-bg);color:var(--amber)">4</div>
+    <div>
+      <div class="algo-title">Recalcul sécurité sélectif — eviter le DFS sur déplacement (schematic_state.dart)</div>
+      <div style="font-size:12px;color:var(--text3)">Économise 90% des DFS inutiles pendant les drag</div>
+    </div>
+    <span class="badge b-purple">PERFORMANCE</span>
+  </div>
+  <div class="algo-body">
+    <p>La sécurité électrique ne peut changer que si les connexions changent (ajout/suppression de fil) ou si un composant est ajouté/supprimé. Un déplacement de position ne crée jamais de nouveau NET. Donc ne lancer le DFS que sur ces événements.</p>
+    <span class="code-label">Patch dans schematic_state.dart :</span>
+    <pre>// Empreinte de la topologie des connexions (indépendante des positions)
+String _connectionTopologyHash = '';
+
+String _computeTopologyHash(List&lt;DiagramConnection&gt; conns) {
+  final keys = conns.map((c) =&gt;
+    '${c.fromPartId}:${c.fromPinName}-${c.toPartId}:${c.toPinName}'
+  ).toList()..sort();
+  return keys.join('|');
+}
+
+/// Appel conditionnel : sécurité seulement si topologie changée
+void _maybeCheckSecurity({bool forceCheck = false}) {
+  final newHash = _computeTopologyHash(_connections);
+  if (!forceCheck &amp;&amp; newHash == _connectionTopologyHash) return;
+  _connectionTopologyHash = newHash;
+  _checkSecurity(); // Appel asynchrone existant
+}
+
+// Remplacer dans updatePartPosition :
+void updatePartPosition(String id, double newLeft, double newTop) {
+  final index = _parts.indexWhere((p) =&gt; p.id == id);
+  if (index != -1) {
+    _parts[index].left = newLeft;
+    _parts[index].top = newTop;
+    // ❌ RETIRER : _checkSecurity();
+    notifyListeners(); // Position mise à jour, pas de re-check sécurité
+  }
+}
+
+// Conserver _checkSecurity() UNIQUEMENT dans :
+// addConnection(), removeConnection(), addPart(), removePart()
+void addConnection(DiagramConnection connection) {
+  _connections.add(connection);
+  _maybeCheckSecurity(); // ← uniquement ici
+  notifyListeners();
+}</pre>
+  </div>
+</div>
+
+<div class="algo-card">
+  <div class="algo-header">
+    <div class="algo-num" style="background:var(--amber-bg);color:var(--amber)">5</div>
+    <div>
+      <div class="algo-title">shouldRepaint intelligent pour WireLayer (wire_layer.dart)</div>
+      <div style="font-size:12px;color:var(--text3)">Évite le redessinage complet des fils à chaque notification</div>
+    </div>
+    <span class="badge b-purple">PERFORMANCE</span>
+  </div>
+  <div class="algo-body">
+    <span class="code-label">Remplacer shouldRepaint dans _WirePainter :</span>
+    <pre>@override
+bool shouldRepaint(_WirePainter old) {
+  final s = schematicState;
+  final o = old.schematicState;
+
+  // Changement du composant en cours de drag
+  if (s.draggedPartId != o.draggedPartId) return true;
+
+  // Changement du nombre de connexions ou de composants
+  if (s.connections.length != o.connections.length) return true;
+  if (s.parts.length != o.parts.length) return true;
+
+  // Changement de position ou de rotation d'un composant
+  // (les fils doivent se déplacer avec leur composant)
+  for (var i = 0; i &lt; s.parts.length; i++) {
+    final a = s.parts[i], b = o.parts[i];
+    if (a.id != b.id || a.left != b.left ||
+        a.top != b.top || a.rotate != b.rotate) return true;
+  }
+
+  // Pas de changement détecté
+  return false;
+}</pre>
+    <p>Note : cette optimisation sera plus efficace une fois les champs de <code>DiagramPart</code> rendus immuables (via <code>copyWith</code>), car l'égalité structurelle sera garantie.</p>
+  </div>
+</div>
+
+<div class="algo-card">
+  <div class="algo-header">
+    <div class="algo-num" style="background:var(--red-bg);color:var(--red)">6</div>
+    <div>
+      <div class="algo-title">Correction structure contrat — sensors par nœud (contract.dart)</div>
+      <div style="font-size:12px;color:var(--text3)">Aligne le modèle Dart sur le Listing 1 du CDC §5.3</div>
+    </div>
+    <span class="badge b-red">CONFORMITÉ CDC</span>
+  </div>
+  <div class="algo-body">
+    <p>Dans le CDC §5.3 Listing 1, <code>sensors</code> et <code>security_alerts</code> sont des tableaux à l'intérieur de chaque <code>hardware_node</code>, pas au niveau racine. La correction consiste à déplacer ces champs dans <code>HardwareNode</code>.</p>
+    <span class="code-label">Modification dans HardwareNode (contract.dart) :</span>
+    <pre>class HardwareNode {
+  final String nodeId;
+  final String mcuType;
+  final String role;
+  final String? componentSheetRef;
+  final List&lt;PinUsage&gt; pinsUsed;
+  final List&lt;Sensor&gt; sensors;            // ← AJOUTER (était dans IoTContract)
+  final List&lt;SecurityAlert&gt; securityAlerts; // ← AJOUTER (était dans IoTContract)
+  final List&lt;MLModel&gt;? mlModels;
+  final String? codeCpp;
+  final String? codePython;
+
+  HardwareNode({
+    required this.nodeId,
+    required this.mcuType,
+    required this.role,
+    this.componentSheetRef,
+    this.pinsUsed = const [],
+    this.sensors = const [],           // ← AJOUTER
+    this.securityAlerts = const [],    // ← AJOUTER
+    this.mlModels,
+    this.codeCpp,
+    this.codePython,
+  });
+
+  factory HardwareNode.fromJson(Map&lt;String, dynamic&gt; json) {
+    return HardwareNode(
+      nodeId: json['node_id'] as String,
+      mcuType: json['mcu_type'] as String,
+      role: json['role'] as String,
+      componentSheetRef: json['component_sheet_ref'] as String?,
+      pinsUsed: (json['pins_used'] as List?)
+          ?.map((p) =&gt; PinUsage.fromJson(p)) .toList() ?? [],
+      sensors: (json['sensors'] as List?)
+          ?.map((s) =&gt; Sensor.fromJson(s)).toList() ?? [],    // ← AJOUTER
+      securityAlerts: (json['security_alerts'] as List?)
+          ?.map((a) =&gt; SecurityAlert.fromJson(a)).toList() ?? [], // ← AJOUTER
+      mlModels: (json['ml_models'] as List?)
+          ?.map((m) =&gt; MLModel.fromJson(m)).toList(),
+      codeCpp: json['code_cpp'] as String?,
+      codePython: json['code_python'] as String?,
+    );
+  }
+
+  /// copyWith pour la chaîne d'agents (chaque agent enrichit le contrat)
+  HardwareNode copyWith({
+    String? codeCpp,
+    String? codePython,
+    List&lt;Sensor&gt;? sensors,
+    List&lt;SecurityAlert&gt;? securityAlerts,
+    List&lt;MLModel&gt;? mlModels,
+  }) =&gt; HardwareNode(
+    nodeId: nodeId, mcuType: mcuType, role: role,
+    componentSheetRef: componentSheetRef, pinsUsed: pinsUsed,
+    sensors: sensors ?? this.sensors,
+    securityAlerts: securityAlerts ?? this.securityAlerts,
+    mlModels: mlModels ?? this.mlModels,
+    codeCpp: codeCpp ?? this.codeCpp,
+    codePython: codePython ?? this.codePython,
+  );
+}</pre>
+  </div>
+</div>
+
+<div class="algo-card">
+  <div class="algo-header">
+    <div class="algo-num" style="background:var(--red-bg);color:var(--red)">7</div>
+    <div>
+      <div class="algo-title">Correction firstWhereOrNull — éliminer les StateError silencieux</div>
+      <div style="font-size:12px;color:var(--text3)">Tout le code utilisant firstWhere sans orElse est un crash potentiel</div>
+    </div>
+    <span class="badge b-red">BUG CRITIQUE</span>
+  </div>
+  <div class="algo-body">
+    <p>Le package <code>collection</code> (déjà dans pubspec) fournit <code>firstWhereOrNull</code> qui retourne <code>null</code> au lieu de lever une exception. À appliquer partout où <code>firstWhere</code> est utilisé sans <code>orElse</code>.</p>
+    <span class="code-label">Patch à appliquer dans security_checker.dart et wire_layer.dart :</span>
+    <pre>// Ajouter en haut du fichier :
+import 'package:collection/collection.dart';
+
+// ❌ AVANT (crash si partId introuvable) :
+final part = this.parts.firstWhere((p) =&gt; p.id == partId);
+
+// ✅ APRÈS (retourne null si introuvable) :
+final part = this.parts.firstWhereOrNull((p) =&gt; p.id == partId);
+if (part == null) return null;
+
+// ❌ AVANT dans wire_layer.dart :
+final fromPart = schematicState.parts.firstWhere(
+  (p) =&gt; p.id == conn.fromPartId,
+  orElse: () =&gt; throw Exception(),
+);
+
+// ✅ APRÈS :
+final fromPart = schematicState.parts
+    .firstWhereOrNull((p) =&gt; p.id == conn.fromPartId);
+if (fromPart == null) continue; // On saute ce fil
+
+// Unifier _getPinInfo (async) et _getPinInfoSync en une seule version sync :
+({String type, String? domain})? _getPinInfo(String pinKey) {
+  final segments = pinKey.split(':');
+  if (segments.length != 2) return null;
+  final part = parts.firstWhereOrNull((p) =&gt; p.id == segments[0]);
+  if (part == null) return null;
+  final def = hardwareCatalog.getComponentDef(part.type);
+  final pin = def?.getPinById(segments[1]);
+  if (pin == null) return null;
+  return (type: pin.type, domain: pin.domain);
+}</pre>
+  </div>
+</div>
+
+<div class="algo-card">
+  <div class="algo-header">
+    <div class="algo-num" style="background:var(--blue-bg);color:var(--blue)">8</div>
+    <div>
+      <div class="algo-title">Architecture du pipeline d'agents IA (nouveau module — CDC §5.2)</div>
+      <div style="font-size:12px;color:var(--text3)">Squelette des 4 agents pour faciliter l'implémentation par les juniors</div>
+    </div>
+    <span class="badge b-red">FONCTIONNALITÉ ABSENTE</span>
+  </div>
+  <div class="algo-body">
+    <p>Le CDC §5.2 décrit 4 agents en chaîne séquentielle. Chaque agent prend le contrat courant, l'enrichit et le retourne. Ce pattern est simple à implémenter si la structure des classes est bien posée dès le départ.</p>
+    <span class="code-label">Créer : lib/ai/llm_agent_pipeline.dart</span>
+    <pre>import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../models/contract.dart';
+
+/// Point d'entrée LLM : bascule Edge (local) / Cloud (API)
+/// CDC §5.1 — à compléter avec FFI pour le mode Edge
+class LLMClient {
+  static const _apiUrl = 'https://api.llama.com/v1/chat/completions'; // Llama API
+  final String? _apiKey;
+
+  LLMClient({String? apiKey}) : _apiKey = apiKey;
+
+  Future&lt;String&gt; complete(String systemPrompt, String userMessage) async {
+    // TODO §5.1 : vérifier connectivité, basculer sur FFI local si absent
+    final response = await http.post(
+      Uri.parse(_apiUrl),
+      headers: {
+        'Authorization': 'Bearer $_apiKey',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode({
+        'model': 'llama3.3-70b',
+        'messages': [
+          {'role': 'system', 'content': systemPrompt},
+          {'role': 'user',   'content': userMessage},
+        ],
+        'response_format': {'type': 'json_object'}, // Force JSON
+      }),
+    );
+    final data = jsonDecode(response.body);
+    return data['choices'][0]['message']['content'] as String;
+  }
+}
+
+/// CDC §5.2 — Pipeline 4 agents séquentiels
+class LLMAgentPipeline {
+  final LLMClient _client;
+
+  LLMAgentPipeline(this._client);
+
+  // ─── AGENT 1 : Architecte ────────────────────────────────────────────
+  // CDC §5.2 point 1 : dialogue de découverte → contrat JSON (sans code)
+  Future&lt;IoTContract&gt; runArchitectAgent(
+    String userRequirement,
+    List&lt;String&gt; ragContext, // Projets similaires retournés par le RAG
+  ) async {
+    const system = '''
+Tu es l'Agent Architecte d'un IDE IoT.
+RÈGLES STRICTES :
+- Tu produis UNIQUEMENT du JSON valide, sans texte avant ni après.
+- Tu ne présumes JAMAIS du matériel sans confirmation utilisateur.
+- Tu remplis contract_version, topology, hardware_nodes (sans code).
+- Les capteurs et leurs pins sont dans chaque hardware_node.
+''';
+    final contextStr = ragContext.isNotEmpty
+        ? 'Projets similaires validés :\n${ragContext.join('\n')}'
+        : '';
+    final json = await _client.complete(
+      system,
+      '$contextStr\nBesoin utilisateur : $userRequirement',
+    );
+    return IoTContract.fromJson(jsonDecode(json));
+  }
+
+  // ─── AGENT 2 : Développeur Embarqué ─────────────────────────────────
+  // CDC §5.2 point 2 : génère code_cpp pour chaque nœud MCU
+  Future&lt;IoTContract&gt; runEmbeddedDevAgent(IoTContract contract) async {
+    const system = '''
+Tu es l'Agent Développeur Embarqué.
+Tu reçois un contrat JSON partiel (sans code) et tu dois remplir
+le champ code_cpp de chaque nœud MCU Arduino/ESP32.
+Retourne le contrat JSON complet modifié, sans texte supplémentaire.
+''';
+    final json = await _client.complete(
+      system,
+      'Contrat à compléter :\n${jsonEncode(contract.toJson())}',
+    );
+    return IoTContract.fromJson(jsonDecode(json));
+  }
+
+  // ─── AGENT 3 : Développeur Master ───────────────────────────────────
+  // CDC §5.2 point 3 : génère code_python pour le nœud Master (RPi/PC)
+  Future&lt;IoTContract&gt; runMasterDevAgent(IoTContract contract) async {
+    const system = '''
+Tu es l'Agent Développeur Master.
+Génère le script Python pour le nœud master_node :
+agrégation I2C, pont MQTT, et pipeline ML si ml_models présent.
+Retourne le contrat JSON complet avec code_python rempli.
+''';
+    final json = await _client.complete(
+      system,
+      jsonEncode(contract.toJson()),
+    );
+    return IoTContract.fromJson(jsonDecode(json));
+  }
+
+  // ─── AGENT 4 : Développeur UI ───────────────────────────────────────
+  // CDC §5.2 point 4 : génère la config des widgets Flutter depuis les capteurs
+  Future&lt;List&lt;WidgetConfig&gt;&gt; runUIAgent(IoTContract contract) async {
+    const system = '''
+Tu es l'Agent UI.
+Liste tous les capteurs de tous les hardware_nodes et génère
+pour chacun un objet JSON {"topic": "...", "widget_type": "gauge|chart|indicator",
+"label": "..."}.
+Retourne un tableau JSON uniquement.
+''';
+    final raw = await _client.complete(
+      system,
+      jsonEncode(contract.toJson()),
+    );
+    final list = jsonDecode(raw) as List;
+    return list.map((e) =&gt; WidgetConfig.fromJson(e)).toList();
+  }
+
+  /// Lance la chaîne complète — retourne (contrat enrichi, configs widgets)
+  Future&lt;(IoTContract, List&lt;WidgetConfig&gt;)&gt; runFullPipeline(
+    String userRequirement,
+    List&lt;String&gt; ragContext,
+  ) async {
+    var contract = await runArchitectAgent(userRequirement, ragContext);
+    contract = await runEmbeddedDevAgent(contract);
+    contract = await runMasterDevAgent(contract);
+    final widgets = await runUIAgent(contract);
+    return (contract, widgets);
+  }
+}
+
+class WidgetConfig {
+  final String topic;
+  final String widgetType;
+  final String label;
+  WidgetConfig({required this.topic, required this.widgetType, required this.label});
+  factory WidgetConfig.fromJson(Map&lt;String, dynamic&gt; j) =&gt; WidgetConfig(
+    topic: j['topic'] as String,
+    widgetType: j['widget_type'] as String,
+    label: j['label'] as String,
+  );
+}</pre>
+  </div>
+</div>
+
+<div class="algo-card">
+  <div class="algo-header">
+    <div class="algo-num" style="background:var(--blue-bg);color:var(--blue)">9</div>
+    <div>
+      <div class="algo-title">RAG par similarité cosinus en mémoire (CDC §4.2)</div>
+      <div style="font-size:12px;color:var(--text3)">Retrieval simple sans serveur vectoriel externe — suffisant pour le MVP</div>
+    </div>
+    <span class="badge b-red">FONCTIONNALITÉ ABSENTE</span>
+  </div>
+  <div class="algo-body">
+    <p>Le CDC §4.2 requiert que l'IA puisse s'appuyer sur des projets passés validés. Pour le MVP, un store en mémoire avec similarité cosinus sur des embeddings textuels (TF-IDF simplifié) est suffisant et ne nécessite pas de base vectorielle externe.</p>
+    <span class="code-label">Créer : lib/ai/rag_retriever.dart</span>
+    <pre>import 'dart:math';
+
+/// Représentation d'un projet de référence dans la base RAG
+class RagDocument {
+  final String id;
+  final String title;
+  final String description; // Résumé lisible
+  final String contractJson; // Contrat JSON complet validé
+  final List&lt;double&gt; embedding; // Vecteur TF-IDF (calculé au chargement)
+
+  const RagDocument({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.contractJson,
+    required this.embedding,
+  });
+}
+
+/// CDC §4.2 — Retrieval par similarité cosinus
+/// Complexité : O(n·d) avec n documents et d dimensions du vecteur
+class RagRetriever {
+  final List&lt;RagDocument&gt; _documents = [];
+
+  void addDocument(RagDocument doc) =&gt; _documents.add(doc);
+
+  /// Retourne les k projets les plus proches de la requête
+  /// (tri par similarité cosinus décroissante)
+  List&lt;RagDocument&gt; retrieve(String query, {int k = 3}) {
+    if (_documents.isEmpty) return [];
+    
+    final queryVec = _tfidf(query);
+    
+    // Calcul de la similarité cosinus pour chaque document : O(n·d)
+    final scored = _documents.map((doc) =&gt; (
+      doc: doc,
+      score: _cosineSimilarity(queryVec, doc.embedding),
+    )).toList();
+
+    // Tri décroissant par score : O(n log n)
+    scored.sort((a, b) =&gt; b.score.compareTo(a.score));
+    
+    // Top-k documents
+    return scored.take(k).map((s) =&gt; s.doc).toList();
+  }
+
+  /// Similarité cosinus entre deux vecteurs : O(d)
+  double _cosineSimilarity(List&lt;double&gt; a, List&lt;double&gt; b) {
+    if (a.length != b.length) return 0.0;
+    double dot = 0, normA = 0, normB = 0;
+    for (var i = 0; i &lt; a.length; i++) {
+      dot  += a[i] * b[i];
+      normA += a[i] * a[i];
+      normB += b[i] * b[i];
+    }
+    final denom = sqrt(normA) * sqrt(normB);
+    return denom == 0 ? 0.0 : dot / denom;
+  }
+
+  /// Embedding TF-IDF simplifié sur vocabulaire fixe IoT
+  /// Pour le MVP : remplacer par appels API embedding si Cloud disponible
+  static const _vocab = [
+    'arduino', 'esp32', 'raspberry', 'i2c', 'uart', 'mqtt', 'sensor',
+    'temperature', 'humidity', 'distance', 'relay', 'led', 'buzzer',
+    'master', 'slave', 'gateway', 'machine', 'learning', 'lstm', 'forest',
+    'analog', 'digital', 'pwm', 'serial', 'wifi', 'bluetooth', 'gpio',
+  ];
+
+  List&lt;double&gt; _tfidf(String text) {
+    final lower = text.toLowerCase();
+    final tokens = lower.split(RegExp(r'\W+'));
+    final freq = &lt;String, int&gt;{};
+    for (final t in tokens) freq[t] = (freq[t] ?? 0) + 1;
+    return _vocab.map((w) =&gt; (freq[w] ?? 0).toDouble()).toList();
+  }
+
+  /// Calcule et stocke l'embedding d'un texte (à appeler à l'indexation)
+  List&lt;double&gt; computeEmbedding(String text) =&gt; _tfidf(text);
+}</pre>
+    <p>Pour améliorer la qualité des embeddings en mode Cloud, remplacer <code>_tfidf</code> par un appel à l'API d'embeddings (Together AI / Groq) qui retourne un vecteur 768/1536 dimensions.</p>
+  </div>
+</div>
+
+<div class="algo-card">
+  <div class="algo-header">
+    <div class="algo-num" style="background:var(--teal-bg);color:var(--teal)">10</div>
+    <div>
+      <div class="algo-title">Routage A* orthogonal pour les fils (wire_layer.dart)</div>
+      <div style="font-size:12px;color:var(--text3)">Remplace le hack laneOffset par un vrai algorithme d'évitement d'obstacles</div>
+    </div>
+    <span class="badge b-amber">OPTIMISATION QUALITÉ</span>
+  </div>
+  <div class="algo-body">
+    <p>Le routage actuel utilise un décalage de lane arbitraire basé sur l'index du fil. Sur les schémas denses, les fils se croisent et se superposent. A* sur grille orthogonale résout ce problème en trouvant le chemin de longueur minimale évitant les obstacles (corps des composants).</p>
+    <span class="code-label">Créer : lib/engine/orthogonal_router.dart</span>
+    <pre>import 'dart:math';
+import 'dart:collection';
+import 'package:flutter/widgets.dart';
+
+/// Nœud pour A* (grille discrète)
+class _ANode implements Comparable&lt;_ANode&gt; {
+  final int x, y;
+  final double g; // coût depuis la source
+  final double h; // heuristique vers la cible
+  final _ANode? parent;
+  double get f =&gt; g + h;
+
+  _ANode(this.x, this.y, this.g, this.h, this.parent);
+
+  @override
+  int compareTo(_ANode other) =&gt; f.compareTo(other.f);
+}
+
+/// Routeur A* orthogonal (4-connexité) sur grille de 10 px
+class OrthoRouter {
+  static const _grid = 10; // résolution de la grille en pixels
+
+  /// Retourne une liste de points formant un chemin orthogonal
+  /// [start] et [end] sont en coordonnées canvas (pixels)
+  /// [obstacles] sont les Rect des composants à éviter
+  static List&lt;Offset&gt; route(
+    Offset start,
+    Offset end,
+    List&lt;Rect&gt; obstacles,
+  ) {
+    final gs = _snap(start), ge = _snap(end);
+    if (gs == ge) return [start, end];
+
+    // File de priorité (min-heap sur f)
+    final open = PriorityQueue&lt;_ANode&gt;();
+    final gScore = &lt;String, double&gt;{};
+    
+    final startNode = _ANode(gs.x, gs.y, 0, _h(gs, ge), null);
+    open.add(startNode);
+    gScore[_key(gs)] = 0;
+
+    _ANode? best;
+    int iterations = 0;
+
+    while (open.isNotEmpty &amp;&amp; iterations++ &lt; 2000) {
+      final current = open.removeFirst();
+      if (current.x == ge.x &amp;&amp; current.y == ge.y) {
+        best = current; break;
+      }
+      for (final n in _neighbors(current, obstacles)) {
+        final ng = current.g + 1;
+        if (ng &lt; (gScore[_key(_Pt(n.x, n.y))] ?? double.infinity)) {
+          gScore[_key(_Pt(n.x, n.y))] = ng;
+          open.add(_ANode(n.x, n.y, ng, _h(_Pt(n.x, n.y), ge), current));
+        }
+      }
+    }
+
+    if (best == null) return [start, end]; // Fallback ligne droite
+
+    // Reconstruction du chemin
+    final path = &lt;Offset&gt;[];
+    _ANode? node = best;
+    while (node != null) {
+      path.add(Offset(node.x * _grid.toDouble(), node.y * _grid.toDouble()));
+      node = node.parent;
+    }
+    path.add(start); // Assure départ exact (pas snappé)
+    path.add(end);   // Assure arrivée exacte
+    final result = path.reversed.toList();
+
+    // Simplification : supprimer les points colinéaires
+    return _simplify(result);
+  }
+
+  /// Heuristique Manhattan (admissible pour 4-connexité)
+  static double _h(_Pt a, _Pt b) =&gt;
+      ((a.x - b.x).abs() + (a.y - b.y).abs()).toDouble();
+
+  static List&lt;_ANode&gt; _neighbors(_ANode n, List&lt;Rect&gt; obstacles) {
+    return [
+      _ANode(n.x + 1, n.y, 0, 0, null),
+      _ANode(n.x - 1, n.y, 0, 0, null),
+      _ANode(n.x, n.y + 1, 0, 0, null),
+      _ANode(n.x, n.y - 1, 0, 0, null),
+    ].where((nn) =&gt; !_isBlocked(nn, obstacles)).toList();
+  }
+
+  static bool _isBlocked(_ANode n, List&lt;Rect&gt; obstacles) {
+    final px = n.x * _grid.toDouble(), py = n.y * _grid.toDouble();
+    // Marge de 5px pour ne pas longer exactement le bord
+    return obstacles.any((r) =&gt; r.inflate(5).contains(Offset(px, py)));
+  }
+
+  static _Pt _snap(Offset o) =&gt;
+      _Pt((o.dx / _grid).round(), (o.dy / _grid).round());
+
+  static String _key(_Pt p) =&gt; '${p.x},${p.y}';
+
+  /// Supprime les points intermédiaires sur des segments droits
+  static List&lt;Offset&gt; _simplify(List&lt;Offset&gt; pts) {
+    if (pts.length &lt; 3) return pts;
+    final result = [pts.first];
+    for (var i = 1; i &lt; pts.length - 1; i++) {
+      final prev = pts[i - 1], curr = pts[i], next = pts[i + 1];
+      final colinear = (curr.dx - prev.dx) * (next.dy - prev.dy) ==
+                       (next.dx - prev.dx) * (curr.dy - prev.dy);
+      if (!colinear) result.add(curr);
+    }
+    result.add(pts.last);
+    return result;
+  }
+}
+
+class _Pt { final int x, y; const _Pt(this.x, this.y); }</pre>
+    <p>Utilisation dans <code>_WirePainter.paint()</code> : remplacer l'appel à <code>_calculateOrthogonalPath</code> par <code>OrthoRouter.route(start, end, componentRects)</code> où <code>componentRects</code> est la liste des bounding boxes des composants extraites de <code>ComponentPinDatabase</code>.</p>
+  </div>
+</div>
+
+</div><div class="section" id="roadmap">
+<h2>Feuille de route recommandée</h2>
+<p>Basée sur les dépendances entre modules et la priorité CDC. Les corrections critiques (bugs) doivent précéder les nouvelles fonctionnalités.</p>
+
+<div class="roadmap">
+  <div class="rmap-item">
+    <div class="rmap-left">
+      <div class="rmap-circle" style="background:var(--red-bg);color:var(--red)">S1</div>
+      <div class="rmap-line"></div>
+    </div>
+    <div class="rmap-content">
+      <div class="rmap-title">Sprint 1 — Corrections critiques + optimisation</div>
+      <div class="rmap-body">
+        Fix Matrix4 SVG (Algo 1) · firstWhereOrNull partout (Algo 7) · Ajouter sensors per-node dans HardwareNode (Algo 6) · Ajouter compatibility_matrix check (Algo 3) · Fusionner les deux ComponentDef · Vérifier/Compléter les fiches JSON des 13 composants matériels.
+      </div>
+    </div>
+  </div>
+  <div class="rmap-item">
+    <div class="rmap-left">
+      <div class="rmap-circle" style="background:var(--amber-bg);color:var(--amber)">S2</div>
+      <div class="rmap-line"></div>
+    </div>
+    <div class="rmap-content">
+      <div class="rmap-title">Sprint 2 — Optimisations performance + interactions schéma</div>
+      <div class="rmap-body">
+        Implémenter Union-Find (Algo 2) · Recalcul sécurité sélectif (Algo 4) · shouldRepaint intelligent (Algo 5) · Outil tracé de fil par clic-broche · Palette composants drag-and-drop · Fix VoidCallback/Future&lt;bool&gt; dans ToolBar · Bouton "Confirmer en connaissance de cause" (CDC §6.4)
+      </div>
+    </div>
+  </div>
+  <div class="rmap-item">
+    <div class="rmap-left">
+      <div class="rmap-circle" style="background:var(--blue-bg);color:var(--blue)">S3</div>
+      <div class="rmap-line"></div>
+    </div>
+    <div class="rmap-content">
+      <div class="rmap-title">Sprint 3 — Module IA (cœur du CDC)</div>
+      <div class="rmap-body">
+        Ajouter http, ffi dans pubspec · Implémenter LLMClient Edge/Cloud (Algo 8) · Implémenter pipeline 4 agents (Algo 8) · Implémenter RAGRetriever (Algo 9) · Panel de chat IA dans l'interface · Navigation multi-vues (chat ↔ éditeur ↔ debug)
+      </div>
+    </div>
+  </div>
+  <div class="rmap-item">
+    <div class="rmap-left">
+      <div class="rmap-circle" style="background:var(--teal-bg);color:var(--teal)">S4</div>
+      <div class="rmap-line"></div>
+    </div>
+    <div class="rmap-content">
+      <div class="rmap-title">Sprint 4 — Déploiement + supervision</div>
+      <div class="rmap-body">
+        Ajouter dartssh2, mqtt_client dans pubspec · Module compilation arduino-cli via Process.run() · Module flash esptool.py · Client SSH (transfert scripts Python + modèles ML vers RPi) · Client MQTT (souscription aux topics des capteurs) · Console debug multi-nœuds (onglets Arduino série + RPi SSH stdout)
+      </div>
+    </div>
+  </div>
+  <div class="rmap-item">
+    <div class="rmap-left">
+      <div class="rmap-circle" style="background:var(--green-bg);color:var(--green)">S5</div>
+      <div class="rmap-line"></div>
+    </div>
+    <div class="rmap-content">
+      <div class="rmap-title">Sprint 5 — Machine Learning + routage A* + polish</div>
+      <div class="rmap-body">
+        Ajouter file_picker, path_provider dans pubspec · Génération train_model.py (CDC §7.1) · Génération inference_*.py + déploiement SSH RPi · Routage A* orthogonal (Algo 10) · Représentation topologie dans l'UI (vue maître/esclaves) · Tests end-to-end sur les 4 topologies de référence du CDC
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="info-box" style="margin-top:1.5rem">
+  <h4>Point de vigilance pour les ingénieurs juniors</h4>
+  <ul>
+    <li>Le bug Matrix4 (Algo 1) peut sembler mineur mais il cause des positions de broches incorrectes sur tous les composants avec des transformations SVG. Corriger en tout premier.</li>
+    <li>Le pipeline d'agents (Algo 8) doit être testé progressivement : d'abord agent Architecte seul, puis chaîner les suivants un par un avec des jeux de test JSON connus.</li>
+    <li>Le RAG (Algo 9) doit être alimenté dès le départ avec les projets validés de l'équipe — plus tôt il est rempli, plus la génération IA sera pertinente et fidèle aux habitudes de l'équipe.</li>
+    <li>Les deux approches (Edge via FFI / Cloud via API) du CDC §5.1 peuvent être développées indépendamment : commencer par le mode Cloud (plus simple) et ajouter le FFI ensuite.</li>
+  </ul>
+</div>
+</div>
+
+<hr class="divider"/>
+<p style="font-size:12px;color:var(--text3);text-align:center">Analyse produite le 26 juin 2026 — SEIA IDE CDC v3 — 16 fichiers analysés</p>
+
+</div></body>
+</html>

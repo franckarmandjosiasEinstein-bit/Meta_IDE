@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" 
+     viewBox="-15 -5 60 65" 
+     width="100%" 
+     height="100%"
+     id="wokwi-esp32-devkit-v1"
+     data-category="MCU">
+  <defs>
+    <g id="pin">
+      <rect x="-0.8" y="-0.8" width="1.6" height="1.6" fill="#d4af37" rx="0.3"/>
+      <circle cx="0" cy="0" r="0.45" fill="#1a1a1a"/>
+    </g>
+    <g id="mounting_hole">
+      <circle cx="0" cy="0" r="1.5" fill="none" stroke="#d4af37" stroke-width="0.3"/>
+    </g>
+  </defs>
+
+  <g id="pcb">
+    <rect x="0" y="0" width="27.94" height="52" fill="#1a1a1a" stroke="#111111" stroke-width="0.3" rx="1.5"/>
+  </g>
+
+  <use href="#mounting_hole" x="2.54" y="2.54" />
+  <use href="#mounting_hole" x="25.4" y="2.54" />
+  <use href="#mounting_hole" x="2.54" y="49.46" />
+  <use href="#mounting_hole" x="25.4" y="49.46" />
+
+  <rect x="10.47" y="-2" width="7" height="6" fill="#d9d9d9" stroke="#999" stroke-width="0.2" rx="0.5"/>
+  <rect x="11.47" y="-2" width="5" height="3" fill="#cccccc" />
+  <text x="13.97" y="3.5" font-family="sans-serif" font-size="1.5" fill="#555" text-anchor="middle" font-weight="bold">USB</text>
+
+  <g id="esp32-mini-1-module" transform="translate(7.37, 14)">
+    <rect x="0" y="0" width="13.2" height="19" fill="#cccccc" stroke="#999999" stroke-width="0.3" rx="0.5"/>
+    <rect x="0" y="0" width="13.2" height="5" fill="#111111" rx="0.5"/>
+    <path d="M 1 4 L 1 1 L 3 1 L 3 3 L 5 3 L 5 1 L 7 1 L 7 3 L 9 3 L 9 1 L 11 1 L 11 4" fill="none" stroke="#d4af37" stroke-width="0.5"/>
+    <text x="6.6" y="9" font-family="sans-serif" font-size="1.5" font-weight="bold" fill="#333333" text-anchor="middle">ESP32</text>
+    <text x="6.6" y="11" font-family="sans-serif" font-size="1" fill="#444444" text-anchor="middle">MINI-1</text>
+    <circle cx="2" cy="17" r="0.5" fill="#444444"/>
+  </g>
+
+  <g id="buttons">
+    <rect x="6" y="38" width="4" height="3" fill="#e0e0e0" stroke="#999" stroke-width="0.2" rx="0.5"/>
+    <circle cx="8" cy="39.5" r="1" fill="#fff" stroke="#ccc" stroke-width="0.2"/>
+    <text x="8" y="42.5" font-family="sans-serif" font-size="1.2" fill="#fff" text-anchor="middle">EN</text>
+    <rect x="18" y="38" width="4" height="3" fill="#e0e0e0" stroke="#999" stroke-width="0.2" rx="0.5"/>
+    <circle cx="20" cy="39.5" r="1" fill="#fff" stroke="#ccc" stroke-width="0.2"/>
+    <text x="20" y="42.5" font-family="sans-serif" font-size="1.2" fill="#fff" text-anchor="middle">BOOT</text>
+  </g>
+
+  <rect x="12.5" y="45" width="3" height="4" fill="#222" rx="0.2"/>
+  <rect x="12" y="46" width="0.5" height="2" fill="#d4af37"/>
+  <rect x="16" y="45" width="1" height="1.5" rx="0.1" fill="#ffca28"/> 
+  <rect x="18" y="45" width="1" height="1.5" rx="0.1" fill="#f44336"/> 
+
+  <use href="#pin" x="13.97" y="49.46" id="GND.3" />
+  <text x="13.97" y="51.5" font-family="monospace" font-size="1" fill="#aaaaaa" text-anchor="middle">TP-GND</text>
+
+  <g id="pins_left">
+    <use href="#pin" x="1.27" y="7.62" id="EN" />
+    <use href="#pin" x="1.27" y="10.16" id="VP" />
+    <use href="#pin" x="1.27" y="12.7" id="VN" />
+    <use href="#pin" x="1.27" y="15.24" id="34" />
+    <use href="#pin" x="1.27" y="17.78" id="35" />
+    <use href="#pin" x="1.27" y="20.32" id="32" />
+    <use href="#pin" x="1.27" y="22.86" id="33" />
+    <use href="#pin" x="1.27" y="25.4" id="25" />
+    <use href="#pin" x="1.27" y="27.94" id="26" />
+    <use href="#pin" x="1.27" y="30.48" id="27" />
+    <use href="#pin" x="1.27" y="33.02" id="14" />
+    <use href="#pin" x="1.27" y="35.56" id="12" />
+    <use href="#pin" x="1.27" y="38.1" id="13" />
+    <use href="#pin" x="1.27" y="40.64" id="GND.1" />
+    <use href="#pin" x="1.27" y="43.18" id="5V" />
+  </g>
+
+  <g id="pins_right">
+    <use href="#pin" x="26.67" y="7.62" id="23" />
+    <use href="#pin" x="26.67" y="10.16" id="22" />
+    <use href="#pin" x="26.67" y="12.7" id="TX0" />
+    <use href="#pin" x="26.67" y="15.24" id="RX0" />
+    <use href="#pin" x="26.67" y="17.78" id="21" />
+    <use href="#pin" x="26.67" y="20.32" id="19" />
+    <use href="#pin" x="26.67" y="22.86" id="18" />
+    <use href="#pin" x="26.67" y="25.4" id="5" />
+    <use href="#pin" x="26.67" y="27.94" id="TX2" />
+    <use href="#pin" x="26.67" y="30.48" id="RX2" />
+    <use href="#pin" x="26.67" y="33.02" id="4" />
+    <use href="#pin" x="26.67" y="35.56" id="2" />
+    <use href="#pin" x="26.67" y="38.1" id="15" />
+    <use href="#pin" x="26.67" y="40.64" id="GND.2" />
+    <use href="#pin" x="26.67" y="43.18" id="3V3" />
+  </g>
+
+  <g font-family="monospace" font-size="1.2" font-weight="bold" fill="#ffffff" text-anchor="start">
+    <text x="3.2" y="8">EN</text>
+    <text x="3.2" y="10.5">VP</text>
+    <text x="3.2" y="13">VN</text>
+    <text x="3.2" y="15.5">D34</text>
+    <text x="3.2" y="18.1">D35</text>
+    <text x="3.2" y="20.6">D32</text>
+    <text x="3.2" y="23.2">D33</text>
+    <text x="3.2" y="25.7">D25</text>
+    <text x="3.2" y="28.3">D26</text>
+    <text x="3.2" y="30.8">D27</text>
+    <text x="3.2" y="33.3">D14</text>
+    <text x="3.2" y="35.9">D12</text>
+    <text x="3.2" y="38.4">D13</text>
+    <text x="3.2" y="41">GND</text>
+    <text x="3.2" y="43.5">VIN</text>
+  </g>
+
+  <g font-family="monospace" font-size="1.2" font-weight="bold" fill="#ffffff" text-anchor="end">
+    <text x="24.7" y="8">D23</text>
+    <text x="24.7" y="10.5">D22</text>
+    <text x="24.7" y="13">TX0</text>
+    <text x="24.7" y="15.5">RX0</text>
+    <text x="24.7" y="18.1">D21</text>
+    <text x="24.7" y="20.6">D19</text>
+    <text x="24.7" y="23.2">D18</text>
+    <text x="24.7" y="25.7">D5</text>
+    <text x="24.7" y="28.3">TX2</text>
+    <text x="24.7" y="30.8">RX2</text>
+    <text x="24.7" y="33.3">D4</text>
+    <text x="24.7" y="35.9">D2</text>
+    <text x="24.7" y="38.4">D15</text>
+    <text x="24.7" y="41">GND</text>
+    <text x="24.7" y="43.5">3V3</text>
+  </g>
+</svg>

@@ -1,0 +1,426 @@
+=================================================================
+RAPPORT D'ANALYSE ALGORITHMIQUE ET DE CONFORMITÉ — SEIA IDE
+Version 2 — confrontation au Cahier des Charges v3 (21 juin 2026)
+Date du rapport : 27 juin 2026
+=================================================================
+
+
+1. OBJET DE CETTE VERSION
+-----------------------------------------------------------------
+La version 1 de cette analyse portait uniquement sur le code :
+algorithmes de routage, sécurité électrique, parsing SVG, pipeline
+d'agents. Cette version 2 reprend ces constats mais les confronte
+systématiquement au Cahier des Charges v3 (CdC), pour répondre à
+deux questions précises :
+  1. Les algorithmes en place, et ceux proposés en amélioration,
+     servent-ils réellement les objectifs du CdC, ou s'en
+     écartent-ils ?
+  2. À quel point le code actuel s'approche — ou s'éloigne — de la
+     vision finale décrite en Section 1 du CdC ("cerner le besoin,
+     concevoir, générer, valider la sécurité, compiler, flasher,
+     déployer, superviser") ?
+
+Rien de la version 1 n'est annulé : les corrections de bugs
+identifiées (intersection segment/rectangle, routage heuristique,
+détection de nets) restent valables et sont reprises en section 3.
+L'apport principal de cette version est les sections 4, 6 et 7.
+
+
+2. RAPPEL OPÉRATIONNEL DES EXIGENCES DU CdC LES PLUS STRUCTURANTES
+-----------------------------------------------------------------
+Pour juger le code équitablement, six exigences du CdC servent de
+grille de lecture tout au long de ce rapport :
+  a) Principe fondamental (§1, §2.1) : l'IA ne décide jamais seule.
+     Un DIALOGUE DE DÉCOUVERTE précède toute proposition
+     d'architecture, et cette proposition est explicitement validée
+     avant de produire le contrat JSON.
+  b) Raisonnement en chaîne à 4 agents, jamais un appel unique
+     (§5.2) : Architecte -> Développeur Embarqué -> Développeur
+     Master -> UI, chacun pouvant s'appuyer sur le RAG (§4.2).
+  c) Contrat JSON versionné (§5.3), avec DEUX validations distinctes
+     : câblage = confirmation visuelle simple ; code = échange
+     itératif jusqu'à correspondance exacte.
+  d) Taxonomie des pins + moteur de règles de sécurité (§6.1, §6.2),
+     avec blocage du bouton de compilation tant qu'une alerte
+     critique subsiste (§6.4).
+  e) Bascule Edge (llama.cpp local, FFI) / Cloud (Llama API) testée
+     avant chaque requête (§5.1).
+  f) Six modules logiciels (§8), dont quatre — compilation/flashage,
+     client SSH, exécuteur Python local, console de débogage
+     multi-nœuds — réalisent concrètement la promesse du §1 :
+     "la seule étape manuelle est le câblage physique".
+
+
+3. ANALYSE ALGORITHMIQUE DU CODE — REPRISE ET RECONTEXTUALISÉE
+-----------------------------------------------------------------
+(Détail complet dans le rapport v1 ; synthèse ci-dessous, chaque
+point relié à la section du CdC qu'il sert.)
+
+3.1 Graphe de visibilité + Dijkstra (routing_engine.dart /
+    visibility_graph.dart) — sert l'exigence (d)/§6.3 (rendu
+    graphique 2D lisible).
+    - Bug réel : _segmentIntersectsRect() ne fait qu'un test de
+      séparation par bounding-box puis renvoie "true" par défaut —
+      la quasi-totalité des arêtes diagonales du graphe sont
+      éliminées à tort. Le test correct existe déjà dans
+      wire_layer.dart (_segsCross) : à factoriser.
+    - Constat structurel : aucun fichier fourni n'instancie
+      RoutingEngine. Soit code mort à retirer, soit moteur à
+      brancher réellement dans WireLayer après correction du bug.
+
+3.2 Routeur heuristique de wire_layer.dart (_computeRoutedPath) —
+    même finalité que 3.1, exécuté en pratique.
+    - Cinq stratégies fixes sans retour-arrière ; obstacles traités
+      un par un (pas conjointement) ; repli silencieux sur un
+      chemin qui peut chevaucher un composant.
+    - Amélioration : routage par labyrinthe sur grille (algorithme
+      de Lee, standard en CAO de circuits imprimés) ou A* avec
+      heuristique de Manhattan ; ou délégation au RoutingEngine
+      corrigé (3.1).
+
+3.3 Détection des nets électriques (security_checker.dart) — sert
+    directement (d)/§6.2.
+    - DFS itératif correct et linéaire en isolation (O(P+C)), mais
+      entièrement recalculé à chaque modification de topologie
+      (OrchestrationState, debounce 400 ms).
+    - Amélioration (si la taille des schémas grossit) : Union-Find
+      incrémental pour les ajouts de connexion ; conserver le
+      recalcul complet pour les suppressions.
+
+3.4 Matrice de compatibilité des broches — sert (d)/§6.1-6.2.
+    - Conforme et même plus riche que l'exemple minimal du Listing 2
+      du CdC (qui ne déclare que des correspondances identité, ex.
+      i2c_sda -> i2c_sda) : la matrice globale du code autorise par
+      exemple plusieurs types sources légitimes pour une broche
+      "passive" (digital_io, power_5v, power_3v3, gnd). C'est une
+      généralisation cohérente avec l'esprit du CdC, pas un écart.
+      Aucune amélioration algorithmique nécessaire.
+
+3.5 Parsing SVG + composition de matrices (svg_parser.dart) — sert
+    (d)/§6.1, §6.3 ("fiches composants... image annotée").
+    - Exécution en isolate (compute()), composition matricielle
+      correcte. Conforme, rien à signaler de prioritaire.
+
+3.6 Pipeline séquentiel d'agents (agent_pipeline.dart, version
+    actuelle non remplacée) — sert (b)/§5.2.
+    - La structure à 4 agents correspond bien à l'enchaînement décrit
+      en §5.2. Mais comme détaillé en section 4, plusieurs briques
+      attendues par le CdC autour de ce pipeline manquent encore
+      (dialogue de découverte, bascule Edge/Cloud, RAG câblé,
+      validation explicite entre étapes).
+    - Amélioration indépendante du contenu des prompts : paralléliser
+      l'agent UI (qui ne dépend que de `sensors`, fixé par
+      l'Architecte) avec les agents Embarqué/Master via
+      Future.wait([...]) ; ajouter une boucle d'auto-correction JSON
+      en cas de réponse malformée du modèle.
+
+
+4. ALGORITHMES REQUIS PAR LE CdC MAIS ABSENTS DU CODE FOURNI
+-----------------------------------------------------------------
+Cette section répond directement à votre demande de ne pas oublier
+les propositions d'optimisation — mais cette fois il ne s'agit plus
+de corriger un algorithme existant, il s'agit d'algorithmes que le
+CdC exige et qui n'ont, à ce stade, aucune trace dans le code.
+
+4.1 Dialogue de découverte (§2.1) -> machine à états à "remplissage
+    de créneaux" (slot-filling dialogue management)
+    Aucun fichier fourni ne mène de dialogue multi-tours avant de
+    produire la topologie : AIState.generateProject() part d'un seul
+    message utilisateur et enchaîne directement runArchitect() ->
+    JSON complet. C'est exactement ce que le CdC interdit en
+    principe fondamental ("l'IA ne doit en aucun cas déterminer de
+    son propre chef le matériel...").
+    Proposition concrète : modéliser la découverte comme un
+    remplissage de créneaux (slots) — matériel disponible, matériel
+    souhaité/exclu, préférence de protocole, topologie déjà en tête
+    — chacun avec un état "rempli / non précisé / laissé à l'IA".
+    L'agent Architecte renvoie alors soit
+    {"phase":"discovery","questions":[...]} si des créneaux
+    critiques manquent, soit {"phase":"architecture", ...le contrat
+    habituel...} une fois les créneaux suffisamment remplis.
+    AIState n'a qu'à brancher sur ce champ "phase" pour savoir s'il
+    doit afficher des questions ou poursuivre le pipeline. Coût
+    d'implémentation faible (system prompt + un champ de plus dans
+    la réponse), gain de conformité élevé.
+
+4.2 Bascule Edge/Cloud (§5.1) -> "circuit breaker", pas un simple
+    try/catch
+    LLMClient.query() n'appelle qu'un point d'accès Cloud fixe
+    (api.llama.com), sans test préalable de connectivité, sans repli
+    FFI vers un Llama 3.1 8B local (llama.cpp). Le CdC exige
+    explicitement ce test "avant l'envoi de chaque requête".
+    Proposition : implémenter un disjoncteur (circuit breaker) à 3
+    états (fermé/ouvert/semi-ouvert) plutôt qu'un test de
+    connectivité brut à chaque appel : après N échecs consécutifs
+    vers le Cloud, basculer en mode "ouvert" (toutes les requêtes
+    suivantes partent directement en local pendant une fenêtre de
+    temps donnée) au lieu de retenter systématiquement un appel
+    réseau voué à échouer puis attendre son timeout — ce qui
+    économise une latence inutile à chaque génération tant que la
+    connexion reste indisponible.
+
+4.3 RAG (§4.2) -> trois sous-algorithmes distincts pour trois usages
+    distincts, pas un seul "moteur RAG" générique
+    Le paramètre `ragContext` existe déjà dans runArchitect() mais
+    n'est jamais alimenté (toujours appelé avec une liste vide). Le
+    CdC liste pourtant 3 usages bien différents qui appellent 3
+    traitements différents :
+      - Construction : recherche par similarité (embedding +
+        cosinus). À la taille actuelle du corpus (BUG-001 à
+        BUG-022 + quelques projets validés), un balayage en force
+        brute est largement suffisant ; un index approximatif
+        (HNSW/IVF) serait une complexité prématurée tant que le
+        corpus reste de l'ordre de la centaine d'entrées.
+      - Test : ceci n'est PAS une recherche par similarité mais un
+        harnais de régression — comparer un contrat généré à un
+        contrat de référence validé (diff structurel sur le JSON :
+        nœuds manquants/en trop, types de broches divergents,
+        alertes de sécurité attendues vs obtenues) et produire un
+        score de conformité. Aucune trace de ceci dans le code
+        fourni ; c'est pourtant explicitement listé comme un usage
+        du RAG à part entière.
+      - Amélioration : analyse de fréquence des corrections
+        humaines (quels codes d'alerte reviennent, quels types de
+        connexions sont systématiquement corrigées) pour cibler les
+        ajustements de system prompt. Pas besoin de ML pour cela à
+        ce stade : un simple comptage par catégorie suffit.
+
+4.4 États de déploiement par nœud (§9, et explicitement listé comme
+    point ouvert en §11) -> machine à états finis (FSM)
+    Le modèle HardwareNode (contract.dart) n'a aujourd'hui aucun
+    champ de statut de déploiement. Le CdC propose 4 états (non
+    connecté / prêt / flashé / en exécution) à valider ou affiner.
+    Proposition : modéliser explicitement une FSM par nœud avec des
+    transitions pilotées par des événements concrets (détection
+    USB/port série -> non_connecté->prêt ; code de sortie
+    arduino-cli/esptool.py -> prêt->flashé ; ouverture du flux
+    série/SSH -> flashé->en_exécution, plus un état d'erreur
+    explicite). C'est un point ouvert du CdC : cette proposition y
+    répond directement plutôt que d'ajouter une exigence hors
+    périmètre.
+
+4.5 Déploiement progressif (§9, point 7) -> ordonnancement parallèle
+    par nœud indépendant
+    Le CdC exige que chaque nœud puisse être compilé/flashé/déployé
+    "dès qu'il est physiquement connecté, sans attendre que
+    l'ensemble du système soit câblé". Algorithmiquement, c'est la
+    même idée que la parallélisation proposée en 3.6 pour le
+    pipeline d'agents : ne pas modéliser le déploiement comme une
+    séquence bloquante globale, mais comme N tâches indépendantes
+    (une par nœud), ordonnancées dès que leur précondition
+    individuelle (connexion physique détectée) est remplie — un
+    scheduler simple à base de file de tâches par nœud, sans
+    dépendance artificielle entre nœuds qui n'en ont pas réellement.
+
+
+5. SYNTHÈSE DES AMÉLIORATIONS — PRIORISÉES (v1 + nouveautés CdC)
+-----------------------------------------------------------------
+  1. [Bug, coût faible, impact fort — code existant]
+     Corriger _segmentIntersectsRect() (3.1) en réutilisant le test
+     déjà correct de wire_layer.dart.
+  2. [Conformité peu coûteuse, principe fondamental du CdC]
+     Ajouter le dialogue de découverte en slot-filling (4.1) avant
+     l'Agent Architecte — c'est l'écart de conformité le moins coûteux
+     à corriger et le plus visible dans le CdC.
+  3. [Décision d'architecture — code existant]
+     Trancher le sort de RoutingEngine/VisibilityGraph (3.1) :
+     suppression ou branchement réel dans WireLayer.
+  4. [Robustesse du routage visuel — code existant]
+     Remplacer l'heuristique à 5 stratégies de wire_layer.dart par un
+     routage Lee/A* sur grille (3.2).
+  5. [Pipeline d'agents — code existant + CdC]
+     Paralléliser l'agent UI ; boucle d'auto-correction JSON (3.6) ;
+     câbler enfin le paramètre ragContext avec une recherche en force
+     brute (4.3, usage "construction").
+  6. [Conformité CdC — robustesse réseau]
+     Implémenter la bascule Edge/Cloud comme un circuit breaker (4.2)
+     plutôt qu'un simple appel Cloud unique.
+  7. [Conformité CdC — point ouvert §11]
+     Modéliser les états de déploiement par nœud en FSM (4.4), en
+     préparation du module de compilation/flashage à venir.
+  8. [Scalabilité, non urgent à la taille actuelle]
+     Union-Find incrémental pour la détection de nets (3.3) si les
+     architectures générées grossissent.
+  9. [RAG — usage "test", actuellement totalement absent]
+     Construire le harnais de régression contrat-généré vs
+     contrat-référence (4.3, usage "test") dès que quelques contrats
+     validés existent en base.
+
+
+6. TABLEAU DE CONFORMITÉ PAR SECTION DU CdC
+-----------------------------------------------------------------
+Légende : [CONFORME] / [PARTIEL] / [ABSENT] / [AU-DELÀ DU CdC]
+
+§1  Aucune architecture figée (ajout sensor/MCU sans toucher au
+    moteur de rendu) ............................... [CONFORME]
+    -> HardwareCatalog charge tout depuis JSON+SVG, générique.
+
+§2.1 Dialogue de découverte avant proposition .......... [ABSENT]
+    -> generateProject() part directement d'un message unique.
+
+§2.2 Topologies de référence comme vocabulaire,
+     pas catalogue fermé ........................... [PARTIEL]
+    -> Le modèle Topology est assez générique pour exprimer les
+       4 topologies A-D et leurs combinaisons, mais le system
+       prompt actuel ne s'appuie pas explicitement sur ce
+       vocabulaire nommé (A/B/C/D) comme heuristique de départ.
+
+§3  Périmètre MVP (3 MCU, 3 protocoles, 10 capteurs,
+    UI unique, sortie 2D non-Proteus) .............. [PARTIEL]
+    -> MCU/protocoles/sortie visuelle : conformes. Le dictionnaire
+       fermé des 10 capteurs ne peut être vérifié sur les seuls
+       fichiers fournis, mais les métadonnées du LDR et du
+       potentiomètre indiquent déjà une discipline de distinction
+       "capteur officiel" vs "composant de test/simulation" — bon
+       signe de rigueur. La configuration dynamique des widgets UI
+       existe côté données (AIState.uiDashboardConfig) mais rien
+       ne la consomme encore visuellement.
+
+§4.1 Fine-tuning et netlists Proteus écartés ......... [CONFORME]
+    -> Aucune trace de l'un ou l'autre, comme attendu.
+
+§4.2 RAG retenu (construction/test/amélioration) ....... [PARTIEL]
+    -> Anticipé structurellement (paramètre ragContext) mais
+       jamais alimenté ; aucun des 3 usages n'est implémenté.
+
+§5.1 Bascule Edge/Cloud testée avant chaque requête ..... [ABSENT]
+    -> LLMClient est Cloud-only, sans FFI llama.cpp, sans test de
+       connectivité ni repli automatique.
+
+§5.2 Raisonnement en chaîne à 4 agents .................. [CONFORME]
+    -> Architecte/Embarqué/Master/UI dans le bon ordre, dans les
+       deux versions du fichier (actuelle et proposée).
+    -> Règles de priorité protocolaire (I2C/UART vs câblage direct
+       vs MQTT) portées par le prompt, pas par du code : c'est
+       exactement le choix de conception assumé par le CdC §4.1
+       lui-même, pas un manque.
+
+§5.3 Contrat JSON versionné + double validation ......... [PARTIEL]
+    -> contract_version et la structure du JSON correspondent bien
+       au Listing 1 du CdC. Mais le pipeline s'exécute de bout en
+       bout sans point d'arrêt pour validation explicite de la
+       topologie avant génération du code, contrairement à ce que
+       décrit §5.3 et l'étape 3 du workflow §9.
+
+§6.1 Fiches composants + taxonomie des pins ............. [CONFORME]
+    -> ComponentDef/PinDef reproduit fidèlement le Listing 2.
+
+§6.2 Moteur de règles de sécurité ........................ [CONFORME]
+    -> Couvre les 4 catégories de violations du §6.2 ; le module
+       le plus mature et le mieux documenté du projet.
+
+§6.3 Représentation graphique 2D ......................... [CONFORME]
+    -> SVG annotés, rendu par composition, conforme à l'esprit
+       "fiches composants -> image annotée -> traits de connexion".
+       3D explicitement différée par le CdC lui-même : cohérent.
+
+§6.4 Bandeau rouge + bouton de compilation désactivé ..... [PARTIEL]
+    -> Bandeau rouge : conforme (AlertBanner). Bouton : bloqué
+       logiquement (submitChanges() renvoie false) mais pas
+       réellement désactivé au niveau du widget ; de toute façon,
+       l'action de compilation/flashage elle-même n'existe pas
+       encore (cf. §8 module 3), donc le critère est aujourd'hui
+       prématuré plutôt que réellement en faute.
+
+§7  Séparation entraînement/inférence ML + déploiement SSH .. [PARTIEL]
+    -> Le modèle de données MLModel reproduit fidèlement les champs
+       du CdC (mode, algorithm, target, artifact_format,
+       training_host, deployment_target). Aucune génération de
+       script ni déploiement SSH effectifs.
+
+§8  Six modules logiciels :
+    1. Module IA ........................................ [PARTIEL]
+    2. Moteur de rendu .................................. [CONFORME]
+    3. Compilation/flashage (arduino-cli/esptool.py) ........ [ABSENT]
+    4. Client SSH (dartssh2) ................................ [ABSENT]
+       -> la dépendance dartssh2 n'est même pas déclarée dans
+          pubspec.yaml.
+    5. Exécuteur Python local ............................... [ABSENT]
+    6. Console de débogage multi-nœuds ...................... [ABSENT]
+       -> mais la dépendance flutter_libserialport, elle, est déjà
+          présente dans pubspec.yaml : un point de départ existe.
+
+§9  Workflow bout-en-bout (8 étapes) ..................... [PARTIEL]
+    -> Étapes 1-2 (requête + découverte) : découverte absente.
+       Étape 3 (validation explicite de la topologie) : absente.
+       Étape 4 (génération contrat+code) : présente (squelette).
+       Étape 5 (restitution + validation) : partielle, pas de point
+       d'arrêt réel.
+       Étape 6 (câblage manuel) : non applicable au code.
+       Étapes 7-8 (déploiement progressif, supervision) : absentes.
+
+§10 Environnement Windows-first .......................... [N/A]
+    -> Aucun élément fourni ne contredit ce choix ; rien à signaler.
+
+§11 Points ouverts ........................................ voir
+    section 4 ci-dessus : 3 des 6 points ouverts du CdC
+    (états de déploiement, format du dialogue de découverte,
+    accès Cloud) correspondent exactement à des propositions
+    algorithmiques faites en section 4 de ce rapport.
+
+
+7. DISTANCE PAR RAPPORT À L'OBJECTIF FINAL — ÉVALUATION GLOBALE
+-----------------------------------------------------------------
+La vision du §1 du CdC se décompose en sept verbes : cerner,
+concevoir, générer, valider la sécurité, compiler, flasher,
+déployer, superviser. En reprenant le tableau de la section 6 :
+
+  - CERNER (dialogue de découverte) ............ pas commencé
+  - CONCEVOIR (topologie + validation explicite) . squelette présent,
+    validation explicite manquante
+  - GÉNÉRER (code MCU/Master/UI) .................. squelette présent,
+    prompts à enrichir (travail en cours, cf. votre propre fichier
+    agent_pipeline.dart proposé)
+  - VALIDER LA SÉCURITÉ ........................... mature, conforme,
+    le module le plus avancé du projet
+  - COMPILER / FLASHER ............................ pas commencé
+  - DÉPLOYER (SSH, supervision) .................... pas commencé
+
+Lecture honnête : le projet réalise aujourd'hui, et plutôt bien, la
+moitié "concevoir et valider visuellement/électriquement" de la
+vision du CdC — c'est la moitié qui ne nécessite pas de matériel
+physique pour être développée et testée, ce qui explique
+logiquement qu'elle soit la plus avancée à ce stade. L'autre moitié
+— celle qui réalise concrètement la promesse du §1 ("la seule étape
+qui reste manuelle est le câblage physique") — c'est-à-dire
+compiler, flasher, déployer et superviser, n'a pas encore de trace
+dans le code fourni : ni Process.run() vers arduino-cli/esptool.py,
+ni client SSH, ni console de débogage.
+
+Ce constat est cohérent avec votre propre feuille de route (Jalons
+3 et 4 non commencés) : il n'y a donc pas lieu de s'inquiéter d'un
+retard caché, simplement de garder à l'esprit que les Jalons 3-4 ne
+sont pas une suite mineure du travail déjà fait, mais une deuxième
+moitié de projet à part entière, avec ses propres algorithmes
+(machine à états de déploiement, ordonnancement parallèle par nœud
+— section 4.4 et 4.5) qui n'ont pas d'équivalent dans ce qui existe
+déjà.
+
+Levier le plus rentable avant d'attaquer cette deuxième moitié :
+combler en priorité les écarts de conformité les MOINS coûteux à
+corriger dans le pipeline existant — le dialogue de découverte
+(4.1, essentiellement du prompt engineering + un champ JSON) et le
+câblage du RAG en mode "construction" (4.3, recherche en force
+brute, pas d'infrastructure lourde) — avant d'investir dans la
+bascule Edge/Cloud ou les modules de compilation/flashage, qui sont
+plus coûteux et peuvent attendre que le contrat JSON et les prompts
+soient stabilisés, exactement comme le CdC §4.2 le recommande
+lui-même pour les systèmes multi-agents plus complexes.
+
+
+8. CONCLUSION
+-----------------------------------------------------------------
+Le code actuel n'est pas en contradiction avec le CdC v3 : il en
+réalise fidèlement la partie "conception assistée + sécurité +
+rendu visuel", avec une qualité d'implémentation (matrice de
+compatibilité généralisée, fiches composants génériques, isolat de
+parsing SVG) qui dépasse par endroits l'exemple minimal du CdC.
+L'écart se situe ailleurs : sur les mécanismes conversationnels
+attendus par le CdC (découverte, validation explicite) qui sont
+peu coûteux à ajouter, et sur la moitié "exécution physique" du
+projet (compilation, flashage, SSH, supervision) qui reste à
+construire dans son intégralité. Les deux sont des manques connus
+et cohérents avec votre propre planification — pas des dérives.
+=================================================================
+FIN DU RAPPORT
+=================================================================

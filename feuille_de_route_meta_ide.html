@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Feuille de route — Méta-IDE IoT/IA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B1320;
+    --panel:#101A2C;
+    --panel-soft:#15203A;
+    --grid:#1E2A42;
+    --line:#26354E;
+    --text:#E7ECF5;
+    --text-muted:#8A96AD;
+    --text-faint:#5C6A85;
+    --accent:#E8A33D;
+    --accent-soft:rgba(232,163,61,.14);
+    --good:#4FD1A5;
+    --good-soft:rgba(79,209,165,.14);
+    --open:#E8A33D;
+    --font-display:'Space Grotesk',sans-serif;
+    --font-body:'Inter',sans-serif;
+    --font-mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(circle at 1px 1px, var(--grid) 1px, transparent 1.6px) 0 0/26px 26px,
+      var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  .sheet{max-width:980px;margin:0 auto;padding:36px 20px 80px;}
+
+  /* ---------- Title block ---------- */
+  .title-block{
+    border:1px solid var(--line);
+    background:linear-gradient(180deg, var(--panel-soft), var(--panel));
+    border-radius:14px;
+    padding:26px 28px 22px;
+    margin-bottom:34px;
+  }
+  .eyebrow{
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    letter-spacing:.14em;
+    color:var(--accent);
+    text-transform:uppercase;
+    margin-bottom:10px;
+  }
+  h1{
+    font-family:var(--font-display);
+    font-weight:600;
+    font-size:clamp(22px,4vw,30px);
+    margin:0 0 8px;
+    letter-spacing:-.01em;
+  }
+  .tagline{color:var(--text-muted);font-size:14.5px;margin:0 0 18px;max-width:600px;}
+  .meta-row{
+    display:flex;flex-wrap:wrap;gap:8px;
+    font-family:var(--font-mono);font-size:11.5px;color:var(--text-faint);
+    border-top:1px dashed var(--line);
+    padding-top:14px;
+  }
+  .meta-row span{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:5px;
+    padding:3px 8px;
+  }
+
+  /* ---------- Progress trace (signature element) ---------- */
+  .trace-wrap{margin-top:24px;}
+  .trace-track{
+    position:relative;height:6px;border-radius:4px;background:var(--grid);
+    overflow:hidden;
+  }
+  .trace-fill{
+    position:absolute;left:0;top:0;height:100%;border-radius:4px;
+    background:linear-gradient(90deg,var(--accent),var(--good));
+    width:0%;transition:width .5s ease;
+  }
+  .trace-nodes{display:flex;justify-content:space-between;margin-top:10px;}
+  .trace-node{flex:1;text-align:center;position:relative;}
+  .node-dot{
+    width:30px;height:30px;border-radius:50%;margin:0 auto 6px;
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--font-mono);font-size:12px;font-weight:600;
+    border:2px solid var(--line);background:var(--panel);color:var(--text-faint);
+    transition:all .3s ease;
+  }
+  .trace-node.partial .node-dot{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);}
+  .trace-node.complete .node-dot{border-color:var(--good);color:var(--good);background:var(--good-soft);}
+  .trace-node-label{font-size:11px;color:var(--text-faint);font-family:var(--font-mono);}
+  .trace-pct{
+    font-family:var(--font-mono);font-size:11px;color:var(--text-muted);
+    text-align:right;margin-top:8px;
+  }
+  .trace-pct b{color:var(--text);font-size:13px;}
+
+  /* ---------- Jalon module ---------- */
+  .jalon{
+    border:1px solid var(--line);
+    background:var(--panel);
+    border-radius:14px;
+    margin-bottom:18px;
+    overflow:hidden;
+  }
+  .jalon-head{
+    display:flex;align-items:center;gap:14px;
+    padding:18px 22px;cursor:pointer;user-select:none;
+    border-bottom:1px solid transparent;
+  }
+  .jalon-head:hover{background:var(--panel-soft);}
+  .jalon-num{
+    font-family:var(--font-mono);font-size:13px;color:var(--text-faint);
+    border:1px solid var(--line);border-radius:6px;padding:3px 7px;flex-shrink:0;
+  }
+  .jalon-titles{flex:1;min-width:0;}
+  .jalon-title{font-family:var(--font-display);font-size:16.5px;font-weight:600;margin:0;}
+  .jalon-obj{color:var(--text-muted);font-size:13px;margin-top:2px;}
+  .jalon-status{
+    font-family:var(--font-mono);font-size:11px;padding:4px 9px;border-radius:20px;
+    white-space:nowrap;flex-shrink:0;
+  }
+  .status-done{background:var(--good-soft);color:var(--good);}
+  .status-partial{background:var(--accent-soft);color:var(--accent);}
+  .status-todo{background:var(--grid);color:var(--text-faint);}
+  .jalon-count{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);flex-shrink:0;min-width:46px;text-align:right;}
+  .chevron{color:var(--text-faint);transition:transform .25s ease;flex-shrink:0;}
+  .jalon.collapsed .chevron{transform:rotate(-90deg);}
+
+  .jalon-bar{height:3px;background:var(--grid);}
+  .jalon-bar-fill{height:100%;background:var(--accent);transition:width .4s ease;}
+  .jalon.complete .jalon-bar-fill{background:var(--good);}
+
+  .jalon-body{padding:6px 22px 18px;}
+  .jalon.collapsed .jalon-body{display:none;}
+
+  .deliverable{
+    display:flex;gap:10px;align-items:flex-start;
+    background:var(--panel-soft);border:1px solid var(--line);border-radius:10px;
+    padding:11px 14px;margin:10px 0 16px;font-size:13px;color:var(--text-muted);
+  }
+  .deliverable b{color:var(--text);font-family:var(--font-mono);font-size:10.5px;
+    letter-spacing:.08em;text-transform:uppercase;display:block;margin-bottom:3px;color:var(--accent);}
+
+  .task{
+    display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--grid);
+  }
+  .task:first-of-type{border-top:none;}
+  .task input[type=checkbox]{display:none;}
+  .check{
+    width:19px;height:19px;border-radius:5px;border:1.5px solid var(--line);
+    flex-shrink:0;margin-top:1px;cursor:pointer;position:relative;
+    background:var(--panel-soft);transition:all .15s ease;
+  }
+  .task input:checked + .check{background:var(--good);border-color:var(--good);}
+  .task input:checked + .check::after{
+    content:'';position:absolute;left:5px;top:1px;width:5px;height:9px;
+    border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg);
+  }
+  .task-text{flex:1;cursor:pointer;}
+  .task-label{font-size:14px;}
+  .task input:checked ~ .task-text .task-label{color:var(--text-muted);text-decoration:line-through;text-decoration-color:var(--line);}
+  .task-detail{font-size:12.5px;color:var(--text-faint);margin-top:3px;line-height:1.45;}
+  .ref-pill{
+    font-family:var(--font-mono);font-size:10px;color:var(--text-faint);
+    border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin-left:7px;
+    white-space:nowrap;
+  }
+
+  /* ---------- Side panels ---------- */
+  .panel{
+    border:1px solid var(--line);background:var(--panel);border-radius:14px;
+    padding:20px 22px 22px;margin-bottom:18px;
+  }
+  .panel h2{
+    font-family:var(--font-display);font-size:15.5px;margin:0 0 4px;
+  }
+  .panel-sub{color:var(--text-muted);font-size:12.5px;margin:0 0 14px;}
+  .decision-row{
+    display:flex;justify-content:space-between;gap:14px;align-items:flex-start;
+    padding:10px 0;border-top:1px solid var(--grid);
+  }
+  .decision-row:first-of-type{border-top:none;}
+  .decision-label{font-size:13.5px;}
+  .decision-detail{font-size:12px;color:var(--text-faint);margin-top:3px;}
+  .tag{
+    font-family:var(--font-mono);font-size:10px;padding:3px 8px;border-radius:20px;
+    white-space:nowrap;flex-shrink:0;margin-top:1px;
+  }
+  .tag-resolved{background:var(--good-soft);color:var(--good);}
+  .tag-open{background:var(--accent-soft);color:var(--accent);}
+
+  .challenge{
+    display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--grid);
+  }
+  .challenge:first-of-type{border-top:none;}
+  .challenge-num{
+    font-family:var(--font-mono);color:var(--accent);font-size:13px;flex-shrink:0;
+    width:22px;
+  }
+  .challenge-title{font-size:13.5px;font-weight:500;}
+  .challenge-detail{font-size:12px;color:var(--text-faint);margin-top:2px;}
+
+  footer{
+    text-align:center;font-size:11.5px;color:var(--text-faint);
+    font-family:var(--font-mono);margin-top:30px;
+  }
+  footer button{
+    background:none;border:1px solid var(--line);color:var(--text-faint);
+    font-family:var(--font-mono);font-size:11px;border-radius:6px;
+    padding:5px 10px;cursor:pointer;margin-top:10px;
+  }
+  footer button:hover{border-color:var(--accent);color:var(--accent);}
+
+  @media (max-width:640px){
+    .jalon-head{flex-wrap:wrap;}
+    .jalon-status{order:5;}
+    .trace-node-label{font-size:9.5px;}
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <div class="title-block">
+    <div class="eyebrow">Cahier des charges v3 · 21 juin 2026 — Feuille de route</div>
+    <h1>Méta-IDE — Génération d'architectures IoT / IA embarquée</h1>
+    <p class="tagline">Flutter/Dart + Llama 3.1, du dialogue de découverte jusqu'au flashage et à la supervision. Document vivant — coche au fil de l'avancement, l'état se sauvegarde automatiquement.</p>
+    <div class="meta-row">
+      <span>ENSAK · Génie Électrique — SEIA</span>
+      <span>RAG sur projets réalisés</span>
+      <span>4 jalons · 26 tâches</span>
+    </div>
+
+    <div class="trace-wrap">
+      <div class="trace-track"><div class="trace-fill" id="traceFill"></div></div>
+      <div class="trace-nodes" id="traceNodes"></div>
+      <div class="trace-pct" id="tracePct"></div>
+    </div>
+  </div>
+
+  <main id="jalonsContainer"></main>
+
+  <section class="panel">
+    <h2>Décisions à verrouiller</h2>
+    <p class="panel-sub">Section 11 du cahier des charges + points soulevés pendant le calibrage — chacune bloque une partie du jalon suivant si elle reste ouverte.</p>
+    <div id="decisionsContainer"></div>
+  </section>
+
+  <section class="panel">
+    <h2>5 défis réellement nouveaux</h2>
+    <p class="panel-sub">Tout le reste s'appuie sur du code déjà validé dans tes projets — ces cinq-là n'existent dans aucun rapport et doivent être budgétés en temps réel.</p>
+    <div id="challengesContainer"></div>
+  </section>
+
+  <footer>
+    Basé sur cahier_des_charges_v3.pdf, Fiches_de_Bugs_Base.md et la feuille de route recalibrée avec Gemini.
+    <br>
+    <button id="resetBtn">Réinitialiser le suivi</button>
+  </footer>
+
+</div>
+
+<script>
+const DATA = [
+  {
+    id:'j1', num:'01', title:'Consolidation des actifs',
+    objective:'Extraire de tes projets déjà réalisés les briques réutilisables comme gabarits, avant d\'y toucher avec l\'IA.',
+    deliverable:'Un dossier de gabarits (un fichier par brique) + une fiche par bug déjà résolu, prêts à indexer.',
+    tasks:[
+      {id:'j1-templates', done:true, label:'Extraire les gabarits réutilisables des 6 rapports', ref:'§4.2',
+        detail:'Serre Intelligente → Topologie C (3 esclaves I2C + RPi, LSTM, ECIES) · TP4 IIoT → capture ESP32-CAM + fix DTR/RTS · TP 2.3 → séparation train/inférence (duty cycling) · Contrôle Terminal GEIA → squelette setApp()/loopApp()/destroyApp().'},
+      {id:'j1-skeleton', done:false, label:'Vérifier que chaque gabarit respecte le squelette setApp()/loopApp()/destroyApp()',
+        detail:'C\'est le moule que l\'IA devra reproduire pour tout code généré — à figer avant indexation RAG.'},
+      {id:'j1-bugs10', done:true, label:'Formaliser les bugs déjà rencontrés au format fiche', ref:'BUG-001→010',
+        detail:'10 fiches actuellement rédigées dans la base de connaissance (sensibilité à la casse, listener MQTT dupliqué, format de clé PEM/DER, DTR/RTS, collision de Client ID, niveaux logiques 5V/3.3V…).'},
+      {id:'j1-bugs22', done:false, label:'Étendre la base à 22 fiches',
+        detail:'Objectif fixé : BUG-001 → BUG-022. 12 fiches restent à rédiger au même format (gabarit déjà fourni en tête du document).'},
+      {id:'j1-folder', done:false, label:'Ranger rapports + gabarits + fiches dans un dossier prêt à indexer',
+        detail:'Préparation directe du corpus RAG du Jalon 2 — aucune nouvelle rédaction, juste l\'organisation.'}
+    ]
+  },
+  {
+    id:'j2', num:'02', title:'Cerveau IA — RAG, contrat JSON, dialogue de découverte',
+    objective:'Forcer Llama 3.1 à respecter le contrat de données et à ne jamais décider seul de la topologie.',
+    deliverable:'Super-Prompt validé + schéma JSON v1 + corpus RAG indexé, avec un compte-rendu des écarts IA / réalité.',
+    tasks:[
+      {id:'j2-prompt-v1', done:true, label:'Rédiger et tester le System Prompt v1 "Agent Architecte"', ref:'§2.1',
+        detail:'Déjà testé en mode conversationnel : jamais de JSON au premier échange, max. 2 questions à la fois, capteurs limités à la liste fermée.'},
+      {id:'j2-discovery-strict', done:false, label:'Durcir le dialogue de découverte en arbre de décision strict',
+        detail:'Vérifier sur 5 requêtes différentes que l\'IA pose des questions avant de présumer la topologie — sinon le prompt n\'est pas encore assez strict.'},
+      {id:'j2-rag-choice', done:false, label:'Trancher l\'implémentation du pipeline RAG',
+        detail:'Base vectorielle locale légère (ChromaDB / FAISS) vs orchestrateur externe — décision ouverte qui conditionne tout le reste du jalon.'},
+      {id:'j2-index', done:false, label:'Indexer le corpus complet',
+        detail:'6 rapports + gabarits du Jalon 1 + fiches de bugs + le cahier des charges v3 lui-même (schéma du contrat, règles de sécurité, obligation du dialogue de découverte).'},
+      {id:'j2-truth-test', done:false, label:'Test à vérité connue sur un projet déjà construit',
+        detail:'Ex. redemander l\'architecture de la Serre Intelligente et comparer à la réalité (adresses I2C 0x30/0x31/0x32, format de trame…) — tu juges contre du connu, pas à l\'aveugle.'},
+      {id:'j2-json-schema', done:false, label:'Verrouiller le schéma JSON v1', ref:'§5.3',
+        detail:'contract_version, topology, hardware_nodes, pins_used, sensors, security_alerts, code_cpp / code_python.'},
+      {id:'j2-cloud-access', done:false, label:'Trancher l\'accès Cloud définitif', ref:'§11',
+        detail:'Llama API officielle vs fournisseur hébergé de repli (Together AI, Groq) — point ouvert explicite du cahier des charges.'},
+      {id:'j2-gap-report', done:false, label:'Documenter les écarts IA vs réalité observés',
+        detail:'Alimente directement la Section 11 du cahier des charges pour calibrer les itérations suivantes.'}
+    ]
+  },
+  {
+    id:'j3', num:'03', title:'Moteur de rendu Flutter (sans IA branchée)',
+    objective:'Transformer un contrat JSON écrit à la main en interface graphique complète — avant de brancher la moindre IA.',
+    deliverable:'Une application Flutter qui se dessine et affiche ses données à partir d\'un JSON, sans IA branchée.',
+    tasks:[
+      {id:'j3-flutter-init', done:false, label:'Créer le projet Flutter',
+        detail:'Aucun code Flutter n\'existe encore à ce stade — c\'est le vrai point de départ du jalon.'},
+      {id:'j3-component-sheets', done:false, label:'Rédiger les fiches composants', ref:'§6.1',
+        detail:'Arduino Uno, ESP32, ESP32-CAM, RPi (GPIO) + les 10 capteurs déjà retenus (DHT22, HC-SR04, VL53L0X, LDR, PIR, MQ-135, BMP280, ADXL345, capteur sol capacitif, ACS712). Les infos exactes existent déjà (codes couleur SDA/SCL/VCC/GND, adresses I2C) — c\'est de la transcription, pas de l\'invention.'},
+      {id:'j3-rules-engine', done:false, label:'Implémenter le moteur de règles (matrice de compatibilité de pins)', ref:'§6.2',
+        detail:'Défi réellement nouveau : croiser le type de broche déclaré dans pins_used avec la compatibility_matrix de la fiche composant.'},
+      {id:'j3-2d-render', done:false, label:'Implémenter le rendu graphique 2D', ref:'§6.3',
+        detail:'Widget CustomPaint : composer les images annotées des composants et tracer les liaisons entre les coordonnées (x,y) des broches.'},
+      {id:'j3-dashboard', done:false, label:'Générer le dashboard dynamiquement depuis la liste sensors',
+        detail:'Jauge, graphique ou indicateur selon le type de capteur déclaré dans le contrat.'},
+      {id:'j3-validate-no-ai', done:false, label:'Valider sans IA sur un broker déjà actif',
+        detail:'Pointer le moteur sur le Mosquitto d\'un projet déjà en marche (TP3 ou TP4) et vérifier l\'affichage en direct.'}
+    ]
+  },
+  {
+    id:'j4', num:'04', title:'Fusion — IA, déploiement progressif, démo',
+    objective:'Connecter l\'application à l\'IA et gérer un déploiement nœud par nœud pour la démonstration finale.',
+    deliverable:'Démo bout-en-bout : requête → topologie → câblage/code validés → flashage progressif → supervision en direct.',
+    tasks:[
+      {id:'j4-cloud-llm', done:false, label:'Brancher l\'API Llama (mode Cloud) sur l\'app du Jalon 3', ref:'§5.1'},
+      {id:'j4-edge-llm', done:false, label:'Implémenter le mode Edge (Llama 3.1 8B GGUF via llama.cpp + FFI)', ref:'§5.1',
+        detail:'Et le mécanisme de bascule basé sur un test de connectivité avant chaque requête.'},
+      {id:'j4-progressive-deploy', done:false, label:'Implémenter le déploiement progressif nœud par nœud', ref:'§9.7',
+        detail:'Réellement nouveau : tes anciens projets supposaient toujours tous les nœuds câblés dès le départ. États : non connecté / prêt / flashé / en exécution.'},
+      {id:'j4-compile-flash', done:false, label:'Implémenter le gestionnaire de compilation/flashage', ref:'§8',
+        detail:'Process.run() pilotant arduino-cli et esptool.py.'},
+      {id:'j4-ssh', done:false, label:'Implémenter le client SSH (dartssh2)', ref:'§8',
+        detail:'Transfert + exécution distante des scripts Python et modèles ML vers la Raspberry Pi.'},
+      {id:'j4-debug-console', done:false, label:'Implémenter la console de débogage multi-nœuds à onglets', ref:'§8',
+        detail:'Port série (flutter_libserialport) pour Arduino/ESP, stdout via tunnel SSH pour la RPi.'},
+      {id:'j4-demo', done:false, label:'Démo complète bout-en-bout', ref:'§9',
+        detail:'Requête → dialogue de découverte → proposition de topologie → validation câblage/code → flashage progressif → dashboard + consoles en direct.'}
+    ]
+  }
+];
+
+const DECISIONS = [
+  {label:'Taxonomie des pins vs les 10 capteurs retenus', status:'resolved',
+    detail:'Les 10 capteurs sont déjà fixés (DHT22, HC-SR04, VL53L0X, LDR, PIR, MQ-135, BMP280, ADXL345, sol capacitif, ACS712) — il reste à confronter formellement la taxonomie à cette liste pendant le Jalon 3.'},
+  {label:'Accès Cloud : Llama API officielle vs Together AI / Groq', status:'open',
+    detail:'Modalités d\'authentification et détection de connectivité côté PC et côté Raspberry Pi à valider.'},
+  {label:'Format du dialogue de découverte', status:'open',
+    detail:'Liste de questions systématiques à chaque requête, ou questions adaptées dynamiquement selon la demande initiale ?'},
+  {label:'Format des alertes de sécurité', status:'open',
+    detail:'Liste fermée de codes (ex. VOLTAGE_MISMATCH) vs message libre généré par l\'IA.'},
+  {label:'Granularité des états de déploiement par nœud', status:'open',
+    detail:'Proposition de départ : non connecté / prêt / flashé / en exécution — à affiner à l\'usage réel pendant le Jalon 4.'},
+  {label:'Calendrier de passage 2D → 3D', status:'open',
+    detail:'Non prioritaire avant que la représentation 2D soit validée en usage réel (Jalon 3).'},
+  {label:'Implémentation du pipeline RAG', status:'open',
+    detail:'Base vectorielle locale (ChromaDB / FAISS) vs orchestrateur externe — à trancher en ouverture du Jalon 2.'}
+];
+
+const CHALLENGES = [
+  {title:'Dialogue de découverte strict', detail:'L\'IA doit être contrainte par un arbre de décision, pas juste orientée par une consigne — aucun ancien projet n\'a eu besoin de ça.'},
+  {title:'Moteur de règles / matrice de compatibilité de pins', detail:'Logique métier Flutter entièrement inédite, propre à l\'application elle-même.'},
+  {title:'Rendu graphique 2D auto-généré', detail:'CustomPaint dynamique à partir de coordonnées de broches — tes anciens schémas étaient dessinés à la main ou en Mermaid, jamais générés automatiquement.'},
+  {title:'Déploiement progressif nœud par nœud', detail:'State management robuste — jamais nécessaire avant, puisque tout était câblé dès le départ.'},
+  {title:'Le pipeline RAG lui-même', detail:'Le corpus de connaissance existe déjà (rapports, gabarits, fiches de bugs) ; le pipeline d\'indexation et de retrieval, lui, n\'existe pas encore.'}
+];
+
+const STORAGE_KEY = 'roadmap-state-v1';
+let state = {};
+
+async function loadState(){
+  try{
+    const result = await window.storage.get(STORAGE_KEY);
+    if(result && result.value){ state = JSON.parse(result.value); }
+  }catch(e){ state = {}; }
+}
+async function saveState(){
+  try{ await window.storage.set(STORAGE_KEY, JSON.stringify(state)); }
+  catch(e){ console.error('Sauvegarde impossible', e); }
+}
+function isChecked(task){
+  return state[task.id] !== undefined ? state[task.id] : task.done;
+}
+
+function renderJalons(){
+  const container = document.getElementById('jalonsContainer');
+  container.innerHTML = DATA.map(j=>{
+    const total = j.tasks.length;
+    const checked = j.tasks.filter(isChecked).length;
+    const pct = Math.round((checked/total)*100);
+    const statusClass = pct===100?'status-done':(pct>0?'status-partial':'status-todo');
+    const statusLabel = pct===100?'Quasi terminé':(pct>0?'En cours':'À démarrer');
+    return `
+    <section class="jalon ${pct===100?'complete':''}" data-jalon="${j.id}">
+      <div class="jalon-head" data-toggle="${j.id}">
+        <span class="jalon-num">J${j.num}</span>
+        <div class="jalon-titles">
+          <p class="jalon-title">${j.title}</p>
+          <p class="jalon-obj">${j.objective}</p>
+        </div>
+        <span class="jalon-status ${statusClass}">${statusLabel}</span>
+        <span class="jalon-count">${checked}/${total}</span>
+        <svg class="chevron" width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <div class="jalon-bar"><div class="jalon-bar-fill" style="width:${pct}%"></div></div>
+      <div class="jalon-body">
+        <div class="deliverable"><div><b>Livrable</b>${j.deliverable}</div></div>
+        ${j.tasks.map(t=>`
+          <label class="task">
+            <input type="checkbox" data-task="${t.id}" ${isChecked(t)?'checked':''}>
+            <span class="check"></span>
+            <span class="task-text">
+              <span class="task-label">${t.label}${t.ref?`<span class="ref-pill">${t.ref}</span>`:''}</span>
+              ${t.detail?`<div class="task-detail">${t.detail}</div>`:''}
+            </span>
+          </label>
+        `).join('')}
+      </div>
+    </section>`;
+  }).join('');
+
+  container.querySelectorAll('.jalon-head').forEach(head=>{
+    head.addEventListener('click', ()=>{
+      head.closest('.jalon').classList.toggle('collapsed');
+    });
+  });
+  container.querySelectorAll('input[data-task]').forEach(cb=>{
+    cb.addEventListener('change', (e)=>{
+      state[e.target.dataset.task] = e.target.checked;
+      saveState();
+      renderJalons();
+      renderTrace();
+    });
+  });
+}
+
+function renderTrace(){
+  const totals = DATA.map(j=>({checked:j.tasks.filter(isChecked).length, total:j.tasks.length}));
+  const overallChecked = totals.reduce((a,t)=>a+t.checked,0);
+  const overallTotal = totals.reduce((a,t)=>a+t.total,0);
+  const overallPct = Math.round((overallChecked/overallTotal)*100);
+
+  document.getElementById('traceFill').style.width = overallPct+'%';
+  document.getElementById('tracePct').innerHTML = `<b>${overallPct}%</b> · ${overallChecked}/${overallTotal} tâches`;
+
+  const nodesHtml = DATA.map((j,i)=>{
+    const pct = Math.round((totals[i].checked/totals[i].total)*100);
+    const cls = pct===100?'complete':(pct>0?'partial':'');
+    return `<div class="trace-node ${cls}">
+      <div class="node-dot">${pct===100?'✓':j.num}</div>
+      <div class="trace-node-label">J${j.num}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('traceNodes').innerHTML = nodesHtml;
+}
+
+function renderDecisions(){
+  document.getElementById('decisionsContainer').innerHTML = DECISIONS.map(d=>`
+    <div class="decision-row">
+      <div>
+        <div class="decision-label">${d.label}</div>
+        <div class="decision-detail">${d.detail}</div>
+      </div>
+      <span class="tag ${d.status==='resolved'?'tag-resolved':'tag-open'}">${d.status==='resolved'?'Résolu':'Ouvert'}</span>
+    </div>
+  `).join('');
+}
+
+function renderChallenges(){
+  document.getElementById('challengesContainer').innerHTML = CHALLENGES.map((c,i)=>`
+    <div class="challenge">
+      <div class="challenge-num">${String(i+1).padStart(2,'0')}</div>
+      <div>
+        <div class="challenge-title">${c.title}</div>
+        <div class="challenge-detail">${c.detail}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+document.getElementById('resetBtn').addEventListener('click', async ()=>{
+  if(confirm('Réinitialiser le suivi à l\'état par défaut ?')){
+    state = {};
+    await saveState();
+    renderJalons();
+    renderTrace();
+  }
+});
+
+(async function init(){
+  await loadState();
+  renderJalons();
+  renderTrace();
+  renderDecisions();
+  renderChallenges();
+})();
+</script>
+</body>
+</html>

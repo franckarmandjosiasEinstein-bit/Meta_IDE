@@ -1,0 +1,104 @@
+{
+  "components": [
+    {
+      "component_id": "wokwi-arduino-uno",
+      "category": "MCU",
+      "operating_voltage": "5V",
+      "max_current_per_pin_mA": 20,
+      "source": "Documentation officielle Arduino",
+      "pins": [
+        {"id": "D2", "type": "digital_io", "label": "D2", "domain": "VDD"},
+        {"id": "D3", "type": "digital_io", "label": "D3", "domain": "VDD"},
+        {"id": "D4", "type": "digital_io", "label": "D4", "domain": "VDD"},
+        {"id": "D5", "type": "digital_io", "label": "D5", "domain": "VDD"},
+        {"id": "D6", "type": "digital_io", "label": "D6", "domain": "VDD"},
+        {"id": "D7", "type": "digital_io", "label": "D7", "domain": "VDD"},
+        {"id": "D8", "type": "digital_io", "label": "D8", "domain": "VDD"},
+        {"id": "D9", "type": "digital_io", "label": "D9", "domain": "VDD"},
+        {"id": "D10", "type": "digital_io", "label": "D10", "domain": "VDD"},
+        {"id": "D11", "type": "digital_io", "label": "D11", "domain": "VDD"},
+        {"id": "D12", "type": "digital_io", "label": "D12", "domain": "VDD"},
+        {"id": "D13", "type": "digital_io", "label": "D13", "domain": "VDD"},
+        {"id": "A0", "type": "analog_in", "label": "A0", "domain": "VDDA"},
+        {"id": "A1", "type": "analog_in", "label": "A1", "domain": "VDDA"},
+        {"id": "A2", "type": "analog_in", "label": "A2", "domain": "VDDA"},
+        {"id": "A3", "type": "analog_in", "label": "A3", "domain": "VDDA"},
+        {"id": "A4", "type": "i2c_sda", "label": "A4/SDA", "domain": "VDD"},
+        {"id": "A5", "type": "i2c_scl", "label": "A5/SCL", "domain": "VDD"},
+        {"id": "5V", "type": "power_5v", "label": "5V", "domain": "VDD"},
+        {"id": "3V3", "type": "power_3v3", "label": "3.3V", "domain": "VDD"},
+        {"id": "GND.1", "type": "gnd", "label": "GND", "domain": "VDD"},
+        {"id": "GND.2", "type": "gnd", "label": "GND", "domain": "VDD"},
+        {"id": "GND.3", "type": "gnd", "label": "GND", "domain": "VDD"},
+        {"id": "VIN", "type": "power_5v", "label": "VIN", "domain": "VIN"}
+      ],
+      "compatibility_matrix": {
+        "gnd": ["gnd"],
+        "power_5v": ["power_5v"],
+        "power_3v3": ["power_3v3"],
+        "i2c_sda": ["i2c_sda"],
+        "i2c_scl": ["i2c_scl"],
+        "uart_tx": ["uart_rx"],
+        "uart_rx": ["uart_tx"],
+        "digital_io": ["digital_io", "analog_in", "pwm_out"],
+        "analog_in": ["digital_io", "analog_in"]
+      }
+    },
+    {
+      "component_id": "wokwi-led",
+      "category": "Output",
+      "operating_voltage": "5V",
+      "source": "Wokwi",
+      "pins": [
+        {"id": "A", "type": "digital_io", "label": "Anode (+)", "domain": "VDD"},
+        {"id": "C", "type": "gnd", "label": "Cathode (-)", "domain": "VDD"}
+      ],
+      "compatibility_matrix": {}
+    },
+    {
+      "component_id": "wokwi-resistor",
+      "category": "Passive",
+      "source": "Wokwi",
+      "pins": [
+        {"id": "1", "type": "passive", "label": "Borne 1", "domain": null},
+        {"id": "2", "type": "passive", "label": "Borne 2", "domain": null}
+      ],
+      "compatibility_matrix": {}
+    },
+    {
+      "component_id": "wokwi-buzzer",
+      "category": "Output",
+      "operating_voltage": "5V",
+      "source": "Wokwi",
+      "pins": [
+        {"id": "1", "type": "gnd", "label": "Négatif", "domain": "VDD"},
+        {"id": "2", "type": "digital_io", "label": "Positif", "domain": "VDD"}
+      ],
+      "compatibility_matrix": {}
+    },
+    {
+      "component_id": "wokwi-pushbutton",
+      "category": "Input",
+      "source": "Wokwi",
+      "pins": [
+        {"id": "1.l", "type": "passive", "label": "Contact 1 gauche", "domain": null},
+        {"id": "1.r", "type": "passive", "label": "Contact 1 droit", "domain": null},
+        {"id": "2.l", "type": "passive", "label": "Contact 2 gauche", "domain": null},
+        {"id": "2.r", "type": "passive", "label": "Contact 2 droit", "domain": null}
+      ],
+      "compatibility_matrix": {}
+    }
+  ],
+  "compatibility_matrix": {
+    "gnd": ["gnd"],
+    "power_5v": ["power_5v"],
+    "power_3v3": ["power_3v3"],
+    "i2c_sda": ["i2c_sda"],
+    "i2c_scl": ["i2c_scl"],
+    "uart_tx": ["uart_rx"],
+    "uart_rx": ["uart_tx"],
+    "digital_io": ["digital_io", "analog_in", "pwm_out"],
+    "analog_in": ["digital_io", "analog_in"],
+    "passive": ["digital_io", "power_5v", "power_3v3", "gnd"]
+  }
+}

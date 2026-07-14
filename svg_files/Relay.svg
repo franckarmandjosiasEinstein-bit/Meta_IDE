@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" 
+     viewBox="-2 -2 44 20" 
+     width="100%" 
+     height="100%"
+     id="wokwi-relay-module"
+     data-category="Actionneur"
+     data-operating-voltage="5V"
+     data-source="Testé empiriquement (Projet 2)"
+     data-notes="Piloté en logique directe dans nos tests (HIGH = relais activé) — à confirmer au cas par cas si un module relais réel utilisé physiquement est actif-bas (IN à LOW pour activer), ce qui est fréquent sur certains modules bon marché.">
+  
+  <desc>Component: Relay Module 1-Channel (5V)</desc>
+
+  <defs>
+    <linearGradient id="pcb-blue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#154360"/>
+      <stop offset="100%" stop-color="#1A5276"/>
+    </linearGradient>
+    <linearGradient id="relay-blue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2E86C1"/>
+      <stop offset="100%" stop-color="#21618C"/>
+    </linearGradient>
+    <linearGradient id="terminal-green" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#27AE60"/>
+      <stop offset="100%" stop-color="#1E8449"/>
+    </linearGradient>
+    <linearGradient id="pin-metal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#cccccc"/>
+      <stop offset="100%" stop-color="#888888"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="40" height="16" fill="url(#pcb-blue)" rx="1"/>
+  
+  <g transform="translate(0, 1)">
+    <rect x="0" y="0" width="8" height="14" fill="url(#terminal-green)" rx="0.5"/>
+    <circle cx="4" cy="2.5" r="1.5" fill="#aaa" stroke="#555" stroke-width="0.3"/>
+    <line x1="2.8" y1="2.5" x2="5.2" y2="2.5" stroke="#555" stroke-width="0.4"/>
+    <circle cx="4" cy="7" r="1.5" fill="#aaa" stroke="#555" stroke-width="0.3"/>
+    <line x1="2.8" y1="7" x2="5.2" y2="7" stroke="#555" stroke-width="0.4"/>
+    <circle cx="4" cy="11.5" r="1.5" fill="#aaa" stroke="#555" stroke-width="0.3"/>
+    <line x1="2.8" y1="11.5" x2="5.2" y2="11.5" stroke="#555" stroke-width="0.4"/>
+  </g>
+
+  <g transform="translate(9, 1)">
+    <rect x="0" y="0" width="19" height="14" fill="url(#relay-blue)" rx="0.5"/>
+    <text x="9.5" y="5" font-family="sans-serif" font-size="2" font-weight="bold" fill="#fff" text-anchor="middle">SONGLE</text>
+    <text x="9.5" y="8" font-family="sans-serif" font-size="1.5" fill="#fff" text-anchor="middle">10A 250VAC</text>
+    <text x="9.5" y="11" font-family="sans-serif" font-size="1.5" fill="#fff" text-anchor="middle">SRD-05VDC-SL-C</text>
+  </g>
+
+  <g transform="translate(29, 2)">
+    <rect x="0" y="0" width="3" height="4" fill="#111" rx="0.2"/>
+    <circle cx="0.8" cy="0.8" r="0.2" fill="#555"/>
+    <rect x="4" y="0" width="1.5" height="1" fill="#111"/>
+    <rect x="4" y="1.5" width="1.5" height="1" fill="#111"/>
+    <circle cx="1" cy="10" r="1" fill="#ff3333" opacity="0.8"/> 
+    <circle cx="4" cy="10" r="1" fill="#33ff33" opacity="0.8"/> 
+  </g>
+  
+  <g transform="translate(36, 3)">
+    <rect x="-1" y="-0.5" width="3" height="8.62" fill="#111" rx="0.2"/>
+    
+    <g id="VCC" data-label="VCC" data-type="power_5v">
+      <rect x="0" y="0" width="5" height="1" fill="url(#pin-metal)" rx="0.2"/>
+      <text x="-1.5" y="1" font-family="monospace" font-size="1.2" fill="#fff" text-anchor="end">VCC</text>
+    </g>
+    <g id="GND" data-label="GND" data-type="gnd">
+      <rect x="0" y="3.31" width="5" height="1" fill="url(#pin-metal)" rx="0.2"/>
+      <text x="-1.5" y="4.3" font-family="monospace" font-size="1.2" fill="#fff" text-anchor="end">GND</text>
+    </g>
+    <g id="IN" data-label="Commande" data-type="digital_io">
+      <rect x="0" y="6.62" width="5" height="1" fill="url(#pin-metal)" rx="0.2"/>
+      <text x="-1.5" y="7.6" font-family="monospace" font-size="1.2" fill="#fff" text-anchor="end">IN</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" 
+     viewBox="-5 -5 97 42" 
+     width="100%" 
+     height="100%"
+     id="wokwi-lcd1602">
+  
+  <defs>
+    <linearGradient id="lcd-screen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0055ff"/>
+      <stop offset="100%" stop-color="#0033cc"/>
+    </linearGradient>
+    <linearGradient id="metal-bezel" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#111111"/>
+      <stop offset="10%" stop-color="#333333"/>
+      <stop offset="90%" stop-color="#222222"/>
+      <stop offset="100%" stop-color="#050505"/>
+    </linearGradient>
+    <g id="pin-header">
+      <rect x="-2" y="-0.4" width="3" height="0.8" fill="#cccccc" rx="0.1"/>
+      <rect x="0" y="-1.2" width="2.4" height="2.4" fill="#d4af37" rx="0.2"/>
+      <circle cx="1.2" cy="0" r="0.5" fill="#1a1a1a"/>
+    </g>
+  </defs>
+
+  <rect x="0" y="0" width="87" height="32" fill="#1b4f72" stroke="#154360" stroke-width="0.3" rx="1.5"/>
+
+  <g id="mounting-holes" fill="none" stroke="#d4af37" stroke-width="0.6">
+    <circle cx="3.5" cy="3.5" r="1.5" />
+    <circle cx="83.5" cy="3.5" r="1.5" />
+    <circle cx="3.5" cy="28.5" r="1.5" />
+    <circle cx="83.5" cy="28.5" r="1.5" />
+  </g>
+
+  <rect x="11.25" y="8" width="64.5" height="16" fill="url(#metal-bezel)" rx="0.5" stroke="#000000" stroke-width="0.2"/>
+  
+  <rect x="13.25" y="9.5" width="60.5" height="13" fill="url(#lcd-screen)" rx="0.2"/>
+  <rect x="13.25" y="9.5" width="60.5" height="13" fill="none" stroke="#002288" stroke-width="0.4" rx="0.2"/>
+
+  <g font-family="monospace" font-size="3.5" fill="#aaccff" font-weight="bold" id="lcd-text">
+    <text x="15" y="14">SYSTEME ACTIF</text>
+    <text x="15" y="20.5">T:24.5C H:45%</text>
+  </g>
+  
+  <path d="M 13.5,10 L 73,10 L 73,12 L 13.5,12 Z" fill="#ffffff" opacity="0.1"/>
+
+  <g id="i2c-pins" transform="translate(2, 12.19)">
+    <use href="#pin-header" x="0" y="0" id="GND" />
+    <text x="4" y="0.6" font-family="sans-serif" font-size="1.5" fill="#ffffff" font-weight="bold">GND</text>
+    
+    <use href="#pin-header" x="0" y="2.54" id="VCC" />
+    <text x="4" y="3.14" font-family="sans-serif" font-size="1.5" fill="#ffffff" font-weight="bold">VCC</text>
+
+    <use href="#pin-header" x="0" y="5.08" id="SDA" />
+    <text x="4" y="5.68" font-family="sans-serif" font-size="1.5" fill="#ffffff" font-weight="bold">SDA</text>
+
+    <use href="#pin-header" x="0" y="7.62" id="SCL" />
+    <text x="4" y="8.22" font-family="sans-serif" font-size="1.5" fill="#ffffff" font-weight="bold">SCL</text>
+  </g>
+
+  <rect x="77" y="13" width="5" height="6" fill="#222222" rx="0.2"/>
+  <circle cx="80.5" cy="22" r="2" fill="#333333" stroke="#aaaaaa" stroke-width="0.3"/>
+  <line x1="79.5" y1="22" x2="81.5" y2="22" stroke="#aaaaaa" stroke-width="0.5"/>
+</svg>

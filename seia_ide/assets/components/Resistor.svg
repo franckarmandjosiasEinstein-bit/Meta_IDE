@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" 
+     viewBox="-8 -3 16 6" 
+     width="100%" 
+     height="100%"
+     id="wokwi-resistor"
+     data-category="Composant passif"
+     data-operating-voltage="N/A"
+     data-source="Testé empiriquement dans les Projets 1, 2 et 3">
+  
+  <desc>Component: Resistor (Carbon Film, 0.25W) - Raccourcie</desc>
+
+  <defs>
+    <linearGradient id="lead-metal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#bbbbbb"/>
+      <stop offset="50%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#888888"/>
+    </linearGradient>
+    <linearGradient id="resistor-body" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#c4a473"/>
+      <stop offset="40%" stop-color="#eed5ad"/>
+      <stop offset="100%" stop-color="#9a7642"/>
+    </linearGradient>
+  </defs>
+
+  <g id="1" data-label="Borne 1" data-type="passive">
+    <rect x="-7.5" y="-0.275" width="4.35" height="0.55" fill="url(#lead-metal)" rx="0.1"/>
+  </g>
+  <g id="2" data-label="Borne 2" data-type="passive">
+    <rect x="3.15" y="-0.275" width="4.35" height="0.55" fill="url(#lead-metal)" rx="0.1"/>
+  </g>
+
+  <g id="resistor_body">
+    <rect x="-3.15" y="-1.15" width="6.3" height="2.3" rx="0.4" fill="url(#resistor-body)"/>
+    <rect x="-3.15" y="-1.25" width="1.2" height="2.5" rx="0.3" fill="url(#resistor-body)"/>
+    <rect x="1.95" y="-1.25" width="1.2" height="2.5" rx="0.3" fill="url(#resistor-body)"/>
+    
+    <rect x="-2.2" y="-1.15" width="0.6" height="2.3" fill="#8b4513" opacity="0.9"/>
+    <rect x="-0.8" y="-1.15" width="0.6" height="2.3" fill="#1a1a1a" opacity="0.9"/>
+    <rect x="0.6" y="-1.15" width="0.6" height="2.3" fill="#ff8c00" opacity="0.9"/>
+    <rect x="2.1" y="-1.2" width="0.5" height="2.4" fill="#d4af37" opacity="0.9"/>
+  </g>
+</svg>

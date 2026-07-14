@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" 
+     viewBox="-5 -5 55 30" 
+     width="100%" 
+     height="100%"
+     id="wokwi-arduino-nano"
+     data-category="MCU"
+     data-operating-voltage="5V"
+     data-max-current-per-pin-mA="20"
+     data-source="Testé empiriquement dans les Projets 1 (Feu Tricolore), 2 (Station Agricole) et 3 (Simon)">
+  
+  <desc>
+    Component: Arduino Nano
+    Category: MCU
+    Operating Voltage: 5V
+    Max Current per Pin: 20mA
+    Source: Testé empiriquement dans les Projets 1 (Feu Tricolore), 2 (Station Agricole) et 3 (Simon)
+  </desc>
+
+  <defs>
+    <g id="pin">
+      <rect x="-0.8" y="-0.8" width="1.6" height="1.6" fill="#d4af37" rx="0.3"/>
+      <circle cx="0" cy="0" r="0.45" fill="#1a1a1a"/>
+    </g>
+    <g id="mounting_hole">
+      <circle cx="0" cy="0" r="0.9" fill="#f8f9fa" stroke="#d4af37" stroke-width="0.3"/>
+    </g>
+  </defs>
+
+  <g id="pcb">
+    <rect x="0" y="0" width="43.18" height="17.78" fill="#005f63" stroke="#003d40" stroke-width="0.3" rx="1"/>
+  </g>
+
+  <use href="#mounting_hole" x="1.27" y="1.27" />
+  <use href="#mounting_hole" x="41.91" y="1.27" />
+  <use href="#mounting_hole" x="1.27" y="16.51" />
+  <use href="#mounting_hole" x="41.91" y="16.51" />
+
+  <rect x="-1.5" y="5.04" width="7" height="7.7" fill="#d9d9d9" stroke="#999" stroke-width="0.2" rx="0.5"/>
+  <rect x="-1.5" y="6.04" width="5" height="5.7" fill="#cccccc" />
+  <text x="2" y="8.89" font-family="sans-serif" font-size="1.2" fill="#555" text-anchor="middle" font-weight="bold" transform="rotate(-90 2 8.89)">USB</text>
+
+  <g transform="translate(21.59, 8.89) rotate(45)">
+    <rect x="-3.5" y="-3.5" width="7" height="7" fill="#222" rx="0.4"/>
+    <circle cx="-2.5" cy="-2.5" r="0.4" fill="#000"/>
+    <text x="0" y="0" font-family="sans-serif" font-size="0.8" fill="#555" text-anchor="middle" transform="rotate(-45 0 0)">328P</text>
+  </g>
+
+  <rect x="9.5" y="6.39" width="5.5" height="5" fill="#222" rx="0.3"/>
+  <circle cx="10" cy="7" r="0.3" fill="#000"/>
+
+  <rect x="29" y="6.64" width="4.5" height="4.5" fill="#e0e0e0" stroke="#999" stroke-width="0.2" rx="0.5"/>
+  <circle cx="31.25" cy="8.89" r="1.2" fill="#fff" stroke="#ccc" stroke-width="0.2"/>
+
+  <g fill="#ffca28" stroke="#b8860b" stroke-width="0.1">
+    <rect x="16.5" y="4.5" width="1.2" height="0.8" rx="0.1"/>
+    <rect x="16.5" y="6.5" width="1.2" height="0.8" rx="0.1"/>
+    <rect x="16.5" y="10.5" width="1.2" height="0.8" rx="0.1"/>
+  </g>
+  <rect x="16.5" y="12.5" width="1.2" height="0.8" rx="0.1" fill="#4caf50" stroke="#2e7d32" stroke-width="0.1"/> 
+
+  <g font-family="sans-serif" font-size="0.8" fill="#fff" font-weight="bold">
+    <text x="18" y="5.2">TX</text>
+    <text x="18" y="7.2">RX</text>
+    <text x="18" y="11.2">L</text>
+    <text x="18" y="13.2">PWR</text>
+  </g>
+
+  <g id="icsp">
+    <use href="#pin" x="36.83" y="6.35" />
+    <use href="#pin" x="39.37" y="6.35" />
+    <use href="#pin" x="36.83" y="8.89" />
+    <use href="#pin" x="39.37" y="8.89" />
+    <use href="#pin" x="36.83" y="11.43" />
+    <use href="#pin" x="39.37" y="11.43" id="GND.3" data-label="GND" data-type="gnd" data-notes="Présent par cohérence avec le modèle Uno." /> 
+    <rect x="35.5" y="5.08" width="5" height="7.62" fill="none" stroke="#fff" stroke-width="0.1" rx="0.2"/>
+    <text x="38.1" y="4.5" font-family="sans-serif" font-size="0.7" fill="#fff" text-anchor="middle">ICSP</text>
+  </g>
+
+  <g id="pins_top">
+    <use href="#pin" x="3.81" y="1.27" id="12" />
+    <use href="#pin" x="6.35" y="1.27" id="11" />
+    <use href="#pin" x="8.89" y="1.27" id="10" data-label="D10" data-type="digital_io" />
+    <use href="#pin" x="11.43" y="1.27" id="9" data-label="D9" data-type="digital_io" />
+    <use href="#pin" x="13.97" y="1.27" id="8" data-label="D8" data-type="digital_io" />
+    <use href="#pin" x="16.51" y="1.27" id="7" data-label="D7" data-type="digital_io" />
+    <use href="#pin" x="19.05" y="1.27" id="6" data-label="D6" data-type="digital_io" />
+    <use href="#pin" x="21.59" y="1.27" id="5" data-label="D5" data-type="digital_io" />
+    <use href="#pin" x="24.13" y="1.27" id="4" data-label="D4" data-type="digital_io" />
+    <use href="#pin" x="26.67" y="1.27" id="3" data-label="D3" data-type="digital_io" />
+    <use href="#pin" x="29.21" y="1.27" id="2" data-label="D2" data-type="digital_io" />
+    <use href="#pin" x="31.75" y="1.27" id="GND.1" data-label="GND" data-type="gnd" />
+    <use href="#pin" x="34.29" y="1.27" id="RST.1" />
+    <use href="#pin" x="36.83" y="1.27" id="RX0" />
+    <use href="#pin" x="39.37" y="1.27" id="TX1" />
+  </g>
+
+  <g id="pins_bottom">
+    <use href="#pin" x="3.81" y="16.51" id="13" />
+    <use href="#pin" x="6.35" y="16.51" id="3V3" data-label="3V3" data-type="power_3v3" />
+    <use href="#pin" x="8.89" y="16.51" id="REF" />
+    <use href="#pin" x="11.43" y="16.51" id="A0" data-label="A0" data-type="analog_in" />
+    <use href="#pin" x="13.97" y="16.51" id="A1" data-label="A1" data-type="analog_in" />
+    <use href="#pin" x="16.51" y="16.51" id="A2" />
+    <use href="#pin" x="19.05" y="16.51" id="A3" />
+    <use href="#pin" x="21.59" y="16.51" id="A4" data-label="A4/SDA" data-type="i2c_sda" />
+    <use href="#pin" x="24.13" y="16.51" id="A5" data-label="A5/SCL" data-type="i2c_scl" />
+    <use href="#pin" x="26.67" y="16.51" id="A6" />
+    <use href="#pin" x="29.21" y="16.51" id="A7" />
+    <use href="#pin" x="31.75" y="16.51" id="5V" data-label="5V" data-type="power_5v" />
+    <use href="#pin" x="34.29" y="16.51" id="RST.2" />
+    <use href="#pin" x="36.83" y="16.51" id="GND.2" data-label="GND" data-type="gnd" />
+    <use href="#pin" x="39.37" y="16.51" id="VIN" />
+  </g>
+
+  <g font-family="monospace" font-size="1.1" font-weight="bold" fill="#ffffff" text-anchor="end">
+    <text x="3.81" y="3.5" transform="rotate(-90 3.81 3.5)">D12</text>
+    <text x="6.35" y="3.5" transform="rotate(-90 6.35 3.5)">~D11</text>
+    <text x="8.89" y="3.5" transform="rotate(-90 8.89 3.5)">~D10</text>
+    <text x="11.43" y="3.5" transform="rotate(-90 11.43 3.5)">~D9</text>
+    <text x="13.97" y="3.5" transform="rotate(-90 13.97 3.5)">D8</text>
+    <text x="16.51" y="3.5" transform="rotate(-90 16.51 3.5)">D7</text>
+    <text x="19.05" y="3.5" transform="rotate(-90 19.05 3.5)">~D6</text>
+    <text x="21.59" y="3.5" transform="rotate(-90 21.59 3.5)">~D5</text>
+    <text x="24.13" y="3.5" transform="rotate(-90 24.13 3.5)">D4</text>
+    <text x="26.67" y="3.5" transform="rotate(-90 26.67 3.5)">~D3</text>
+    <text x="29.21" y="3.5" transform="rotate(-90 29.21 3.5)">D2</text>
+    <text x="31.75" y="3.5" transform="rotate(-90 31.75 3.5)">GND</text>
+    <text x="34.29" y="3.5" transform="rotate(-90 34.29 3.5)">RST</text>
+    <text x="36.83" y="3.5" transform="rotate(-90 36.83 3.5)">RX0</text>
+    <text x="39.37" y="3.5" transform="rotate(-90 39.37 3.5)">TX1</text>
+  </g>
+
+  <g font-family="monospace" font-size="1.1" font-weight="bold" fill="#ffffff" text-anchor="start">
+    <text x="3.81" y="14.28" transform="rotate(-90 3.81 14.28)">D13</text>
+    <text x="6.35" y="14.28" transform="rotate(-90 6.35 14.28)">3V3</text>
+    <text x="8.89" y="14.28" transform="rotate(-90 8.89 14.28)">REF</text>
+    <text x="11.43" y="14.28" transform="rotate(-90 11.43 14.28)">A0</text>
+    <text x="13.97" y="14.28" transform="rotate(-90 13.97 14.28)">A1</text>
+    <text x="16.51" y="14.28" transform="rotate(-90 16.51 14.28)">A2</text>
+    <text x="19.05" y="14.28" transform="rotate(-90 19.05 14.28)">A3</text>
+    <text x="21.59" y="14.28" transform="rotate(-90 21.59 14.28)">A4</text>
+    <text x="24.13" y="14.28" transform="rotate(-90 24.13 14.28)">A5</text>
+    <text x="26.67" y="14.28" transform="rotate(-90 26.67 14.28)">A6</text>
+    <text x="29.21" y="14.28" transform="rotate(-90 29.21 14.28)">A7</text>
+    <text x="31.75" y="14.28" transform="rotate(-90 31.75 14.28)">5V</text>
+    <text x="34.29" y="14.28" transform="rotate(-90 34.29 14.28)">RST</text>
+    <text x="36.83" y="14.28" transform="rotate(-90 36.83 14.28)">GND</text>
+    <text x="39.37" y="14.28" transform="rotate(-90 39.37 14.28)">VIN</text>
+  </g>
+
+  <text x="26" y="16.5" font-family="sans-serif" font-size="2" font-weight="bold" fill="#ffffff" opacity="0.6">NANO</text>
+</svg>
